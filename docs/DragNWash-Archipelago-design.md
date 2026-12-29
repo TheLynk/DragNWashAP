@@ -3,7 +3,7 @@
 Version du document : 29 décembre 2026
 Version du jeu testée : 2026.11.13
 Version du DnW Mod Loader testée : 11/04/2026 (317a98f0)
-Phase : APWorld 0.1.3 écrit (`APWorld/dragnwash`, Archipelago 0.6.8). Le mod client n'est pas commencé.
+Phase : APWorld 0.1.4 écrit (`APWorld/dragnwash`, Archipelago 0.6.8). Le mod client n'est pas commencé.
 
 Légende :
 
@@ -278,8 +278,11 @@ Dans le jeu normal, le support et la gaine arrivent dans deux caisses différent
 | Check « Première caisse ouverte » | 1 caisse + pied-de-biche |
 | Check « Deuxième caisse ouverte » | 2 caisses + pied-de-biche |
 
-- Les caisses peuvent être ouvertes dans n'importe quel niveau. **[Décidé, à confirmer en jeu]** Confirmé au niveau 9 (14.2.0).
+- Les caisses peuvent être ouvertes dans n'importe quel niveau. **[Décidé]** Confirmé aux niveaux 1 et 10 (test A5) et 9 (14.2.0). Le drapeau `DeliveredMountFrame` suffit : `HasMountFrame` reste faux.
 - Une caisse ouverte ne revient pas.
+- **Caisses cassées qui restent (test A5) :** les caisses ouvertes au niveau 1 restent cassées et visibles au niveau 10. Le menu F1 change de niveau sans recharger la scène. L'état « ouverte » est dans l'objet (`InteractableCrate.opened`), pas dans un drapeau. Avec une scène neuve, les 2 caisses sont de nouveau fermées au niveau 10 (confirmé).
+- **Règles pour le mod client [Proposé] :** (1) recharger la scène `PlayGame` à chaque niveau ; (2) garder lui-même la liste des caisses ouvertes ; (3) cacher une caisse déjà ouverte au début du niveau.
+- **Second drapeau (test A5 bis) :** le jeu peut cacher les caisses cassées dans la même scène. Test : niveau 10, 2 caisses ouvertes, puis niveau 11 avec F1. Les morceaux ont disparu, sans rechargement de la scène. 4 drapeaux sont passés à vrai en même temps : `HasMountFrame`, `BuiltMount`, `PicnicCompleted`, `PicnicPlaced`. `HasMountFrame` est le plus probable (champs `completedFlag` et `hides` de `FlagDelivery`), mais le test ne l'isole pas. Conséquence pour le mod **[Proposé]** : garder `HasMountFrame` et `BuiltMount` à faux tant qu'une caisse reste à ouvrir. Sinon, le jeu peut cacher les caisses, et leurs checks seraient bloqués. Exception **[À tester]** : le niveau 8 utilise `HasMountFrame`.
 
 **Vu en jeu (niveau 8, Conrad 3) :**
 
@@ -509,20 +512,23 @@ Le check du cœur part quand l'animation commence, pas au premier contact.
 3. Le check « Store the Phoenix Feather » (plume rangée dans le tiroir, `HasPhoenixFeather` vrai) demande l'item **et la poubelle** (« Trash Can »), car la plume est dedans.
 **Confirmé (sonde 0.2.12) :** mettre `DiscardedShoe` à vrai fait apparaître la plume hors du niveau 6 (niveau 3, plume prise puis rangée, `HasPhoenixFeather` vrai). Le mod peut donc donner la plume quand l'item arrive. **Confirmé (0.2.12)** : le niveau 6 avec `DiscardedShoe` déjà vrai marche. Les 2 bottes s'enlèvent et vont à la poubelle, la barre des bottes avance. La plume est déjà dans la poubelle au niveau 6. Donner la plume tôt ne casse donc pas le niveau 6.
 
-**Prise électrique, confirmé (0.2.4) :** éponge sèche, éponge mouillée et **main nue** lancent toutes les étincelles (clic sur `map_prefab/particles/light_spark_2`). **[Décidé]** : 3 checks, sur n'importe quelle prise du jeu.
+**Prises électriques [Décidé, idée du joueur] :** la station a **3 prises** (test A8). Chaque prise donne 3 checks, donc **9** au total. Ils ne dépendent pas du niveau.
 
-| Check | Condition |
+| Prise | Place dans la station | Objet du jeu |
+|---|---|---|
+| Corner Outlet | Dans le coin de la pièce | `map_prefab/particles/light_spark_1` |
+| Gate Outlet | À côté du bouton du portail | `map_prefab/particles/light_spark_2` |
+| Storage Outlet | Derrière le rangement du support | `map_prefab/particles/light_spark_3` |
+
+| Check, par prise | Condition |
 |---|---|
-| Touch the Outlet (Hand) | Aucune |
-| Touch the Outlet (Dry Sponge) | Éponge |
-| Touch the Outlet (Wet Sponge) | Éponge + seau + robinet ou pistolet à eau |
+| Touch the ... (Hand) | Aucune |
+| Touch the ... (Dry Sponge) | Éponge |
+| Touch the ... (Wet Sponge) | Éponge + seau + robinet ou pistolet à eau |
 
-**Seconde prise [plus tard] :** le jeu a une seconde prise. Elle n'est pas encore cherchée. Plus tard, chaque prise aura ses 3 checks, donc 6 au total. Deux idées du joueur pour distinguer les prises :
-
-1. Lire la position du joueur.
-2. Créer une zone invisible qui détecte le joueur.
-
-Dans l'APWorld, `SECOND_OUTLET` (fichier `data.py`) ajoute ces 3 checks. Leurs noms et leurs identifiants sont déjà réservés.
+- **Détection :** l'effet `light_spark_N/sparks` démarre. Le numéro N donne la prise. Le mod n'a pas besoin de la position du joueur, ni d'une zone invisible.
+- Main : confirmée sur les 3 prises (test A8). Éponge sèche et mouillée : confirmées sur `light_spark_2` (0.2.4). Sur les 2 autres : **[À tester]**.
+- Les noms anglais des 3 prises sont **[Proposé]**.
 
 ### 6.3 Checks de propreté
 
@@ -550,11 +556,11 @@ Total en mode `global`, avec `pose_checks: once` et `dialogue_checks: steps`. Aj
 
 | Échelon | Paliers par case | `adult_content: true` | `adult_content: false` |
 |---|---|---|---|
-| 1 % | 100 | 2202 | 2161 |
-| 5 % | 20 | 602 | 561 |
-| 10 % | 10 | 402 | 361 |
-| 25 % | 4 | 282 | 241 |
-| 50 % | 2 | 242 | 201 |
+| 1 % | 100 | 2208 | 2167 |
+| 5 % | 20 | 608 | 567 |
+| 10 % | 10 | 408 | 367 |
+| 25 % | 4 | 288 | 247 |
+| 50 % | 2 | 248 | 207 |
 
 Zones qui donnent des checks (`data.py`). Test A1 du 29 décembre 2026, sonde 0.2.12 :
 
@@ -654,17 +660,17 @@ Règle de comptage **[Décidé]** : une version de route a ses propres checks «
 | Positions, avec « Make Alexander Sit » | 8 | 8 | 20 | 20 |
 | Toucher | 21 | 21 | 21 | 21 |
 | Cœur, musique, portail | 5 | 5 | 5 | 5 |
-| Visage arrosé (3), prise (3), plume (1) | 7 | 7 | 7 | 7 |
+| Visage arrosé (3), prises (9), plume (1) | 13 | 13 | 13 | 13 |
 | Checks adultes (max. : `intimate_checks: individual`) | 36 | 0 | 48 | 0 |
 | Propreté, 20 cases avec lavage, mode `global` | 20 | 20 | 2000 | 2000 |
-| **Total** | **181** | **141** | **2230** | **2177** |
+| **Total** | **187** | **147** | **2236** | **2183** |
 
 | Autres totaux | `true` | `false` |
 |---|---|---|
-| Options par défaut | 259 | 218 |
-| Maximum `global`, limite de l'hôte à 5 % | 630 | 577 |
-| Maximum `zones_percent` à 1 % | 9530 | 9477 |
-| Maximum `zones_percent`, limite de l'hôte à 5 % | 2090 | 2037 |
+| Options par défaut | 265 | 224 |
+| Maximum `global`, limite de l'hôte à 5 % | 636 | 583 |
+| Maximum `zones_percent` à 1 % | 9536 | 9483 |
+| Maximum `zones_percent`, limite de l'hôte à 5 % | 2096 | 2043 |
 
 - Minimum : `dialogue_checks: simple`, `pose_checks: once`, `clean_checks: global`, `clean_percent_step: 100`.
 - Les totaux avec des zones utilisent la table de 6.3 (test A1 fait).
@@ -686,7 +692,7 @@ Règle de comptage **[Décidé]** : une version de route a ses propres checks «
 
 | | `adult_content: true` | `adult_content: false` |
 |---|---|---|
-| Moins de locations, plus d'items | 181 − 106 = **75** | 141 − 90 = **51** |
+| Moins de locations, plus d'items | 187 − 106 = **81** | 147 − 90 = **57** |
 
 Il y a donc toujours assez de locations. Aucune combinaison n'oblige à retirer des améliorations.
 
@@ -740,7 +746,7 @@ Sans le niveau 8, Conrad a 4 cases : 1, 2, 4 et 5. Le troisième « Conrad progr
 | Support utilisé | Support + gaine si `split` + confiance ×2 **[Décidé, à confirmer en jeu]** |
 | Visage arrosé | Bouton du portail + pistolet à eau |
 | Plume rangée | Phoenix Feather + poubelle |
-| Prise | Voir 6.2 |
+| Prises | Voir 6.2 |
 
 **Confirmé en jeu :** l'éponge nettoie seulement quand elle est mouillée avec le seau. L'éponge et le seau vont donc toujours ensemble dans la logique. Le pistolet à eau seul n'enlève pas la saleté. Il rince le savon, et il faut tout rincer pour finir le niveau.
 
@@ -798,18 +804,18 @@ Checks accessibles au départ, avec `start_with_nothing: false` et `pose_checks:
 | Parties du dragon à toucher | 7 | 7 | 7 |
 | Cœur et visage arrosé | 2 | 2 | 2 |
 | Musique et bouton du portail | 2 | 2 | 2 |
-| Prise | 3 | 3 | 3 |
-| **Total** | **23** | **22** | **23** |
+| Prises | 9 | 9 | 9 |
+| **Total** | **29** | **28** | **29** |
 
 Au premier niveau, Conrad refuse de baisser la tête, et Alexander refuse de se mettre sur le dos (vérifié en jeu). Ryan fait les 7 positions.
 
-Avec `start_with_nothing: true`, il reste **3** checks : le premier niveau lancé, l'introduction, et la prise avec la main.
+Avec `start_with_nothing: true`, il reste **5** checks : le premier niveau lancé, l'introduction, et les 3 prises avec la main.
 
 ### 7.4 Départ avec `start_with_nothing: true`
 
 **[Décidé] : choix A, aucune sécurité pour l'instant.** Si les générations en solo échouent trop souvent pendant les tests, on passe au choix B.
 
-**Mesure (APWorld 0.1.1) :**
+**Mesure (APWorld 0.1.4) :**
 
 | Partie | Échecs |
 |---|---|
@@ -818,7 +824,7 @@ Avec `start_with_nothing: true`, il reste **3** checks : le premier niveau lanc�
 | 3 joueurs Drag'n Wash, `true` | 0 sur 100 |
 | `false`, solo et 3 joueurs | 0 sur 1100 |
 
-Avec 3 checks au départ, Archipelago peut échouer à placer les items. Choix possibles :
+Avec 5 checks au départ, Archipelago peut échouer à placer les items. Choix possibles :
 
 | Choix | Effet |
 |---|---|
@@ -1016,6 +1022,12 @@ Règles :
 | Scènes de romance | Passées par le mod. La fin compte quand même |
 | Modèles des dragons | Parties intimes cachées |
 | Dialogues adultes | Coupés ou remplacés |
+
+**Partie sans le niveau 8 (test A6, route Ryan) :** les niveaux 10 à 15 se finissent avec tous les drapeaux du niveau 8 à faux et la censure active. Le générique arrive après le niveau 15. Aucun blocage.
+
+**Scène après le niveau 13 (`SexScene1`) :** `EndSexScene()` la passe, `finished_watching_ryan_sex_scene` devient vrai, et le niveau 14 se charge. Le mod de test attend 1,5 s avant l'appel. Le mod client doit cacher l'écran pendant ce temps **[Proposé]**.
+
+**Dialogue du milieu, niveau 12 (Alexander 4) :** vers 50 % de propreté, Alexander demande le support (nœud `Alexander_4_required`). Le support n'est pas obligatoire. Avec `adult_content: false`, le mod doit censurer cette demande **[Décidé, idée du joueur]**. Le filtre par nom de nœud du mod de test ne la voit pas, car le nom ne contient aucun mot adulte. Technique **[Proposé]** : garder le nœud, car le check du milieu en dépend, et remplacer seulement les phrases sur le support. Phrases exactes : **[À tester]**. Les autres nœuds `*_required` sont aussi à relire.
 
 ### 10.2 Cacher les parties intimes [À tester]
 
@@ -1425,7 +1437,7 @@ Mise à jour : 19 décembre 2026. La plupart des tests de **lecture** sont faits
 
 ### 14.2.0 Niveau 8 sans contenu adulte
 
-**Infos (0.2.4)** : le niveau 8 (`USE_MOUNT_AND_JERKOFF`) exige le chevalet **et** la finition. Dialogues adultes vus : `Conrad_placed_mount_3`, `Conrad_finished_mount_3`, `Conrad_idle_3_1`, `Conrad_idle_3_2`, `Conrad_finished_jerkoff_3`. Drapeaux : `conrad_used_mount_3`, `conrad_jerked_off_3`. **Sans contenu adulte, le niveau 8 ne peut pas se finir** : le mod doit soit poser ces 2 drapeaux lui-même, soit retirer le niveau 8. **[Décidé, idée du joueur]** : avec `adult_content: false`, le mod retire le niveau 8 entier (cela confirme la règle de la section des totaux). Technique : à la fin du niveau 7, le mod charge le niveau 9 (`SetLevel(7)` puis `SkipLevel()`). Le niveau 8 n'a pas de check et ne compte pas dans `levels_required`. **Support et gaine [Décidé, idée du joueur]** : 0.2.11 montre que le support et la gaine restent dans les niveaux suivants, même avec les drapeaux du niveau 8 à faux (ils viennent de l'état de la scène). Donc, avec `adult_content: false`, le mod cache le support et la gaine dans tous les niveaux, coupe leurs collisions et refuse leur interaction. Les caisses de livraison restent. **Résultat (0.2.12, nouvelle partie)** : au niveau 9, pas de support, pas de gaine, et le niveau se finit. Mais il n'y a pas non plus de caisses : le jeu livre les caisses seulement au niveau 8 (`DeliveredMountFrame`). La case « Censure » n'a rien eu à cacher (aucune ligne « Censure » dans le log). Elle reste utile pour une vieille sauvegarde. **Conséquence** : le mod doit faire apparaître les caisses lui-même (items « Caisse », voir 5.1). **Confirmé (0.2.12)** : poser `DeliveredMountFrame` seul au niveau 9 fait apparaître les 2 caisses (`Interactables/Delivery/ShipmentCrateMountFrame` et `(1)`). Elles s'ouvrent au pied-de-biche (`InteractableCrate.opened` passe à vrai). Avec la censure, leur contenu reste caché (17 renderers coupés : `crate/Contents/MountFrame_Socket*`, `crate/Contents/Onahole_Socket`, `Interactables/MountFrame_Socket*`, `Interactables/Onahole_Socket`) et `CanInteract` refuse de les prendre. Le mod peut donc faire apparaître les caisses avec ce drapeau, dans n'importe quel niveau. **Reste à vérifier** : le log indique « 0 collider(s) » coupés. Les objets cachés n'ont donc pas de collider sous eux, ou il est ailleurs. L'interaction est bloquée. **Confirmé par le joueur** : aucune collision avec les objets cachés (la main ne bute sur rien). La censure du support et de la gaine est donc complète : cacher les renderers et refuser `CanInteract` suffit. À tester aussi : les niveaux 9 à 15 marchent sans les drapeaux du niveau 8 (`DeliveredMountFrame`, `HasMountFrame`, `PlacedMount`, `conrad_used_mount_3`, `conrad_jerked_off_3` à faux). 0.2.5 : F3 refuse `DialogueRunner.StartDialogue` pour les nœuds adultes, et arrête un nœud adulte atteint en cours.
+**Infos (0.2.4)** : le niveau 8 (`USE_MOUNT_AND_JERKOFF`) exige le chevalet **et** la finition. Dialogues adultes vus : `Conrad_placed_mount_3`, `Conrad_finished_mount_3`, `Conrad_idle_3_1`, `Conrad_idle_3_2`, `Conrad_finished_jerkoff_3`. Drapeaux : `conrad_used_mount_3`, `conrad_jerked_off_3`. **Sans contenu adulte, le niveau 8 ne peut pas se finir** : le mod doit soit poser ces 2 drapeaux lui-même, soit retirer le niveau 8. **[Décidé, idée du joueur]** : avec `adult_content: false`, le mod retire le niveau 8 entier (cela confirme la règle de la section des totaux). Technique : à la fin du niveau 7, le mod charge le niveau 9 (`SetLevel(7)` puis `SkipLevel()`). Le niveau 8 n'a pas de check et ne compte pas dans `levels_required`. **Support et gaine [Décidé, idée du joueur]** : 0.2.11 montre que le support et la gaine restent dans les niveaux suivants, même avec les drapeaux du niveau 8 à faux (ils viennent de l'état de la scène). Donc, avec `adult_content: false`, le mod cache le support et la gaine dans tous les niveaux, coupe leurs collisions et refuse leur interaction. Les caisses de livraison restent. **Résultat (0.2.12, nouvelle partie)** : au niveau 9, pas de support, pas de gaine, et le niveau se finit. Mais il n'y a pas non plus de caisses : le jeu livre les caisses seulement au niveau 8 (`DeliveredMountFrame`). La case « Censure » n'a rien eu à cacher (aucune ligne « Censure » dans le log). Elle reste utile pour une vieille sauvegarde. **Conséquence** : le mod doit faire apparaître les caisses lui-même (items « Caisse », voir 5.1). **Confirmé (0.2.12)** : poser `DeliveredMountFrame` seul au niveau 9 fait apparaître les 2 caisses (`Interactables/Delivery/ShipmentCrateMountFrame` et `(1)`). Elles s'ouvrent au pied-de-biche (`InteractableCrate.opened` passe à vrai). Avec la censure, leur contenu reste caché (17 renderers coupés : `crate/Contents/MountFrame_Socket*`, `crate/Contents/Onahole_Socket`, `Interactables/MountFrame_Socket*`, `Interactables/Onahole_Socket`) et `CanInteract` refuse de les prendre. Le mod peut donc faire apparaître les caisses avec ce drapeau, dans n'importe quel niveau. **Reste à vérifier** : le log indique « 0 collider(s) » coupés. Les objets cachés n'ont donc pas de collider sous eux, ou il est ailleurs. L'interaction est bloquée. **Confirmé par le joueur** : aucune collision avec les objets cachés (la main ne bute sur rien). La censure du support et de la gaine est donc complète : cacher les renderers et refuser `CanInteract` suffit. **Confirmé** (niveau 9 en 0.2.12, niveaux 10 à 15 au test A6, route Ryan) : les niveaux 9 à 15 marchent sans les drapeaux du niveau 8 (`DeliveredMountFrame`, `HasMountFrame`, `PlacedMount`, `conrad_used_mount_3`, `conrad_jerked_off_3` à faux). 0.2.5 : F3 refuse `DialogueRunner.StartDialogue` pour les nœuds adultes, et arrête un nœud adulte atteint en cours.
 
 ### 14.2.1 Idée notée : le téléphone
 
@@ -1441,7 +1453,7 @@ Mise à jour : 19 décembre 2026. La plupart des tests de **lecture** sont faits
 **Choix du 29 décembre 2026 :**
 
 - Dialogue du milieu et paliers bas : la logique demande toutes les zones sales (7.2).
-- Prise : 3 checks, sur n'importe quelle prise. La seconde prise viendra plus tard (6.2).
+- Prises : 3 prises, 3 checks par prise, donc 9 (test A8, 6.2).
 - Téléphone : pas dans la première version.
 - Route Alexander : son item ouvre aussi les cases Ryan + Conrad. La fin Alexander demande cet item.
 - Totaux : recalculés (6.5).
@@ -1709,9 +1721,15 @@ Il y a 119 noms d'items au total, avec toutes les variantes. Une partie en utili
 | Gate Button Pressed | Bouton du portail appuyé |
 | Make Alexander Sit | Faire asseoir Alexander |
 | Ryan - Face Sprayed | Ryan - Visage arrosé |
-| Touch the Outlet (Hand) | Toucher la prise (main) |
-| Touch the Outlet (Dry Sponge) | Toucher la prise (éponge sèche) |
-| Touch the Outlet (Wet Sponge) | Toucher la prise (éponge mouillée) |
+| Touch the Corner Outlet (Hand) | Toucher la prise du coin (main) |
+| Touch the Corner Outlet (Dry Sponge) | Toucher la prise du coin (éponge sèche) |
+| Touch the Corner Outlet (Wet Sponge) | Toucher la prise du coin (éponge mouillée) |
+| Touch the Gate Outlet (Hand) | Toucher la prise du portail (main) |
+| Touch the Gate Outlet (Dry Sponge) | Toucher la prise du portail (éponge sèche) |
+| Touch the Gate Outlet (Wet Sponge) | Toucher la prise du portail (éponge mouillée) |
+| Touch the Storage Outlet (Hand) | Toucher la prise du rangement (main) |
+| Touch the Storage Outlet (Dry Sponge) | Toucher la prise du rangement (éponge sèche) |
+| Touch the Storage Outlet (Wet Sponge) | Toucher la prise du rangement (éponge mouillée) |
 | Store the Phoenix Feather | Ranger la plume de phénix |
 | Conrad 4 (Ryan Route) - Completed, etc. | Conrad 4 (route Ryan) - Terminé, etc. |
 

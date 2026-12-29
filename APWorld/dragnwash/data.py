@@ -182,6 +182,5 @@ ENDINGS = {
 # ---------------------------------------------------------------- outlets
 
 OUTLET_ACTIONS = ("Hand", "Dry Sponge", "Wet Sponge")
-# The game has two outlets. For now, any outlet gives the three checks.
-# Later, set this to True when the game mod can tell the two outlets apart (test A8). It adds three checks.
-SECOND_OUTLET = False
+# The game has three outlets (test A8). Each outlet has its own spark effect: light_spark_1, light_spark_2, light_spark_3.
+OUTLETS = ("Corner Outlet", "Gate Outlet", "Storage Outlet")

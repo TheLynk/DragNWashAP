@@ -206,7 +206,7 @@ def _create_run(world: DragNWashWorld) -> None:
         loc.CRATES[1]: Has(i.CRATE, 2) & Has(i.CROWBAR),
         loc.STORE_FEATHER: HasAll(i.PHOENIX_FEATHER, i.TRASH_CAN),
     }
-    for hand, dry, wet in loc.active_outlets():
+    for hand, dry, wet in loc.OUTLET_CHECKS:
         checks |= {hand: True_(), dry: with_sponge(False), wet: with_sponge(True)}
     if world.options.pose_checks == "once":
         for pose in POSES:

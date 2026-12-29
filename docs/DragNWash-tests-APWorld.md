@@ -5,7 +5,7 @@ Mise à jour : 29 décembre 2026
 | Partie | Quand | Outil |
 |---|---|---|
 | A. Tests en jeu | Maintenant | DnW AP Probe 0.2.12 |
-| B. Tests Archipelago | Maintenant | Archipelago 0.6.8, APWorld 0.1.3 |
+| B. Tests Archipelago | Maintenant | Archipelago 0.6.8, APWorld 0.1.4 |
 | C. Tests en jeu avec Archipelago | Après la livraison du mod client | Mod client |
 
 Règles :
@@ -19,7 +19,7 @@ Règles :
 
 ## A. Tests en jeu, maintenant
 
-A1 à A4 sont faits (29 décembre 2026). Suite : A5 à A7.
+A1 à A8 sont faits (29 décembre 2026). Suite : partie B.
 
 ### A1. Zones sales — fait
 
@@ -79,7 +79,9 @@ Charge chaque niveau avec F1, puis fais entrer le dragon.
 
 **Envoie :** tes notes et `probe-log.txt`.
 
-### A5. Caisses dans d'autres niveaux
+### A5. Caisses dans d'autres niveaux — fait
+
+**Résultat :** les 2 caisses arrivent et s'ouvrent aux niveaux 1 et 10. Après un changement de niveau avec F1, les caisses cassées restent visibles, car F1 ne recharge pas la scène. Avec une nouvelle partie, elles sont fermées.
 
 1. Appuie sur F1. Choisis le niveau 1.
 2. Coche `DeliveredMountFrame`. Laisse `HasMountFrame` décoché.
@@ -90,17 +92,38 @@ Charge chaque niveau avec F1, puis fais entrer le dragon.
 
 **Envoie :** tes notes, `probe-log.txt`, et une capture si une caisse manque.
 
-### A6. Niveaux 10 à 15 sans le niveau 8
+### A5 bis. Drapeau qui cache les caisses — fait
+
+**Résultat :** les morceaux des caisses ouvertes disparaissent au niveau 11, sans rechargement de la scène. Le drapeau est probablement `HasMountFrame`. Le menu F1 a changé 3 autres drapeaux en même temps, donc ce n'est pas prouvé.
+
+1. Lance une partie. Appuie sur F1. Choisis le niveau 10.
+2. Coche `DeliveredMountFrame`. Décoche `HasMountFrame`. Appuie sur « Charger ».
+3. Ouvre les 2 caisses.
+4. Appuie sur F1. Choisis le niveau 11.
+5. Coche `DeliveredMountFrame` et `HasMountFrame`. Appuie sur « Charger ».
+6. Note si les caisses cassées sont encore visibles : non
+
+**Envoie :** ta note et `probe-log.txt`.
+
+### A6. Niveaux 10 à 15 sans le niveau 8 — fait
+
+**Résultat :** aucun blocage aux niveaux 10 à 15, route Ryan. Le générique arrive.
+
+- Niveau 10 : aucun lavage (pique-nique).
+- Niveau 12 : Alexander demande le support dans le dialogue du milieu. Ce n'est pas obligatoire. Ce dialogue est à censurer avec `adult_content: false`.
+- Après le niveau 13 : la scène est passée automatiquement.
 
 1. Appuie sur F1. Choisis le niveau 10 et la route Ryan.
 2. Appuie sur « Sans niveau 8 (censure) ». Coche « Censure ».
 3. Appuie sur « Charger ». Finis le niveau. F10 nettoie le dragon.
 4. Refais les étapes 1 à 3 pour les niveaux 11, 12, 13, 14 et 15.
-5. Note chaque blocage : ____
+5. Note chaque blocage : aucun
 
 **Envoie :** tes notes et `probe-log.txt`.
 
-### A7. Souris après le menu F1
+### A7. Souris après le menu F1 — fait
+
+**Résultat :** la souris marche sur les choix de dialogue.
 
 1. Ouvre un choix de dialogue.
 2. Appuie sur F1 deux fois.
@@ -108,10 +131,17 @@ Charge chaque niveau avec F1, puis fais entrer le dragon.
 
 **Envoie :** ta note.
 
-### A8. Seconde prise, plus tard
+### A8. Prises électriques — fait
 
-Ce test n'est pas nécessaire maintenant. L'APWorld a 3 checks, valables sur n'importe quelle prise.
-Quand tu trouves la seconde prise : clique dessus avec la main, appuie sur F9, puis envoie `probe-log.txt` et une capture.
+**Résultat :** il y a 3 prises. Le log donne un nom différent à chacune.
+
+| Prise | Place | Objet |
+|---|---|---|
+| 1 | Dans le coin de la pièce | `light_spark_1` |
+| 2 | À côté du bouton du portail | `light_spark_2` |
+| 3 | Derrière le rangement du support | `light_spark_3` |
+
+L'APWorld a maintenant 9 checks : 3 prises, avec la main, l'éponge sèche et l'éponge mouillée.
 
 ---
 
@@ -136,7 +166,7 @@ Ces tests ne demandent pas le jeu. Le client du jeu n'existe pas encore. Avant c
 2. Clique sur « Generate ».
 3. Ouvre le `.zip` du dossier `output`.
 4. Lis le fichier `Spoiler`. Vérifie les noms des items et des checks.
-5. Vérifie la ligne « Location Count ». Le nombre attendu est 218.
+5. Vérifie la ligne « Location Count ». Le nombre attendu est 224.
 
 **Envoie :** le fichier `Spoiler`. En cas d'erreur, envoie le dernier fichier du dossier `logs`.
 
@@ -207,7 +237,7 @@ Les étapes détaillées viendront avec le mod. Voici la liste.
 | C3 | Chaque type de check part une seule fois |
 | C4 | Chaque item bloque puis débloque son outil, sa zone ou son niveau |
 | C5 | La fin d'un niveau ramène au menu. La scène d'une romance passe avant |
-| C6 | Avec `adult_content: false`, les scènes sont passées et la fin compte |
+| C6 | Avec `adult_content: false`, les scènes sont passées et la fin compte. La demande de support au niveau 12 est censurée |
 | C7 | Chaque goal donne la victoire |
 | C8 | Les 2 caisses arrivent une par une, avec leurs items |
 | C9 | La plume arrive avec son item, dans n'importe quel niveau |
@@ -215,3 +245,4 @@ Les étapes détaillées viendront avec le mod. Voici la liste.
 | C11 | La partie reprend après un redémarrage. La vraie sauvegarde ne change pas |
 | C12 | Les pièges et le DeathLink marchent |
 | C13 | Une run complète va du premier check au goal |
+| C14 | Les 9 checks des prises partent, avec la main, l'éponge sèche et l'éponge mouillée |

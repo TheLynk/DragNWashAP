@@ -4,7 +4,7 @@ from .bases import DragNWashTestBase
 class TestStart(DragNWashTestBase):
     def test_first_level(self) -> None:
         for name in ("Ryan 1 - Started", "Ryan 1 - Intro Dialogue", "Ryan - Head Touched", "Rolled on Back",
-                     "Ryan - Face Sprayed", "Touch the Outlet (Wet Sponge)"):
+                     "Ryan - Face Sprayed", "Touch the Storage Outlet (Wet Sponge)"):
             self.assertTrue(self.can_reach_location(name), name)
         for name in ("Ryan 1 - Tail Clean", "Ryan 1 - Completed", "Ryan 2 - Started", "Conrad 1 - Started",
                      "First Crate Opened", "Make Alexander Sit"):
@@ -59,7 +59,9 @@ class TestNothing(DragNWashTestBase):
 
     def test_start(self) -> None:
         reachable = {location.name for location in self.multiworld.get_reachable_locations(self.multiworld.state, 1)}
-        self.assertEqual(reachable, {"Ryan 1 - Started", "Ryan 1 - Intro Dialogue", "Touch the Outlet (Hand)"})
+        self.assertEqual(reachable, {
+            "Ryan 1 - Started", "Ryan 1 - Intro Dialogue", "Touch the Corner Outlet (Hand)",
+            "Touch the Gate Outlet (Hand)", "Touch the Storage Outlet (Hand)"})
 
     def test_water_source(self) -> None:
         self.collect_by_name(["Sponge", "Bucket", "Gate Control", "Wash Zone: Tail"])

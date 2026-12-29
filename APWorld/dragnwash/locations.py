@@ -5,8 +5,8 @@ from typing import TYPE_CHECKING
 
 from BaseClasses import Location
 
-from .data import (ALEXANDER, BODY_PARTS, BOOT_LEVEL, CASES, DRAGONS, GAME_NAME, MOUNT_LEVEL, OUTLET_ACTIONS, PAWS,
-                   PICNIC_FOODS, PICNIC_LEVEL, POSES, QUESTION_LEVEL, SECOND_OUTLET, SINGLE_PAWS, STICK_LEVEL, STICKS,
+from .data import (ALEXANDER, BODY_PARTS, BOOT_LEVEL, CASES, DRAGONS, GAME_NAME, MOUNT_LEVEL, OUTLET_ACTIONS, OUTLETS, PAWS,
+                   PICNIC_FOODS, PICNIC_LEVEL, POSES, QUESTION_LEVEL, SINGLE_PAWS, STICK_LEVEL, STICKS,
                    WOUND_LEVEL, WOUNDS, ZONE_IDS, LevelCase, dragon_poses)
 
 if TYPE_CHECKING:
@@ -22,8 +22,7 @@ GATE_BUTTON = "Gate Button Pressed"
 CRATES = ("First Crate Opened", "Second Crate Opened")
 STORE_FEATHER = "Store the Phoenix Feather"
 SIT = "Make Alexander Sit"
-OUTLETS = tuple(f"Touch the Outlet ({action})" for action in OUTLET_ACTIONS)
-SECOND_OUTLETS = tuple(f"Touch the Second Outlet ({action})" for action in OUTLET_ACTIONS)
+OUTLET_CHECKS = tuple(tuple(f"Touch the {outlet} ({action})" for action in OUTLET_ACTIONS) for outlet in OUTLETS)
 
 STARTED = "Started"
 COMPLETED = "Completed"
@@ -126,8 +125,7 @@ def _build_table() -> dict[str, int]:
 
     # Checks of the run: 40000
     add(40000, MUSIC, GATE_BUTTON, *CRATES, STORE_FEATHER, SIT)
-    add(40010, *OUTLETS)
-    add(40015, *SECOND_OUTLETS)
+    add(40010, *(name for names in OUTLET_CHECKS for name in names))
     add(40020, *POSES)
 
     # Checks of each dragon: 41000, 42000, 43000
@@ -216,10 +214,6 @@ def intimate_locations(world: DragNWashWorld, dragon: str, action: str) -> Itera
         parts = INTIMATE_PARTS if world.options.intimate_checks == "individual" else (INTIMATE_UNIFIED,)
         for names in parts:
             yield of(dragon, f"{adult_name(world, names)} {action}")
-
-
-def active_outlets() -> tuple[tuple[str, ...], ...]:
-    return (OUTLETS, SECOND_OUTLETS) if SECOND_OUTLET else (OUTLETS,)
 
 
 def create_location(world: DragNWashWorld, name: str, region_name: str) -> DragNWashLocation:

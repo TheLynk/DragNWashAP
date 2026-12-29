@@ -8,7 +8,7 @@ import settings
 from worlds.AutoWorld import World
 
 from . import items, locations, regions, rules
-from .data import CASES, DRAGONS, GAME_NAME, MOUNT_LEVEL, SECOND_OUTLET, LevelCase
+from .data import CASES, DRAGONS, GAME_NAME, MOUNT_LEVEL, LevelCase
 from .options import SLOT_DATA_OPTIONS, DragNWashOptions
 from .web_world import DragNWashWebWorld
 
@@ -81,6 +81,5 @@ class DragNWashWorld(World):
     def fill_slot_data(self) -> Mapping[str, Any]:
         return {
             "world_version": self.world_version.as_simple_string(),
-            "second_outlet": SECOND_OUTLET,
             **self.options.as_dict(*SLOT_DATA_OPTIONS),
         }
