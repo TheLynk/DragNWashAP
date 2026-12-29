@@ -5,7 +5,7 @@ Mise à jour : 29 décembre 2026
 | Partie | Quand | Outil |
 |---|---|---|
 | A. Tests en jeu | Maintenant | DnW AP Probe 0.2.12 |
-| B. Tests Archipelago | Maintenant | Archipelago 0.6.8, APWorld 0.1.1 |
+| B. Tests Archipelago | Maintenant | Archipelago 0.6.8, APWorld 0.1.2 |
 | C. Tests en jeu avec Archipelago | Après la livraison du mod client | Mod client |
 
 Règles :
@@ -19,7 +19,7 @@ Règles :
 
 ## A. Tests en jeu, maintenant
 
-A1 et A2 sont faits (29 décembre 2026). Suite : A3 à A7.
+A1, A2 et A3 sont faits (29 décembre 2026). Suite : A4 à A7.
 
 ### A1. Zones sales — fait
 
@@ -55,14 +55,16 @@ A1 et A2 sont faits (29 décembre 2026). Suite : A3 à A7.
 
 **Envoie :** tes notes et `probe-log.txt`.
 
-### A3. Actions possibles aux premiers niveaux
+### A3. Actions possibles aux premiers niveaux — fait
+
+**Résultat :** le visage arrosé marche aux niveaux 1, 2 et 3. Alexander s'assoit au niveau 3.
 
 Charge chaque niveau avec F1, puis fais entrer le dragon.
 
 | Action | Niveau 1 | Niveau 2 | Niveau 3 |
 |---|---|---|---|
-| Arroser le visage : le dragon crache ou s'ébroue | ____ | ____ | ____ |
-| Main sur le dessus des fesses : Alexander s'assoit | non prévu | non prévu | ____ |
+| Arroser le visage : le dragon crache ou s'ébroue | oui | oui | oui |
+| Main sur le dessus des fesses : Alexander s'assoit | non prévu | non prévu | oui |
 
 **Envoie :** le tableau et `probe-log.txt`.
 

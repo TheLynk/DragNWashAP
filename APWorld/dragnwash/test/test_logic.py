@@ -44,6 +44,15 @@ class TestStart(DragNWashTestBase):
         self.assertFalse(self.can_reach_location("Second Crate Opened"))
 
 
+class TestStartAlexander(DragNWashTestBase):
+    options = {"starting_dragon": "alexander"}
+
+    def test_first_level(self) -> None:
+        for name in ("Make Alexander Sit", "Alexander - Face Sprayed", "Head Lowered"):
+            self.assertTrue(self.can_reach_location(name), name)
+        self.assertFalse(self.can_reach_location("Rolled on Back"))
+
+
 class TestNothing(DragNWashTestBase):
     options = {"start_with_nothing": True, "accessibility": "full"}
     run_default_tests = False  # a solo game can fail with this option, this is accepted (section 7.4)

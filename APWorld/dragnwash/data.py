@@ -55,9 +55,6 @@ def dragon_poses(dragon: str) -> tuple[str, ...]:
     return tuple(pose for pose in POSES if pose not in MISSING_POSES[dragon])
 
 
-# Levels where Alexander is known to sit.
-SIT_LEVELS = (6, 9, 12, 15)
-
 # ---------------------------------------------------------------- routes
 
 ROUTE_RYAN = "Unlock Story Ryan"

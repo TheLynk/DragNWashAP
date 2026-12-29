@@ -9,7 +9,7 @@ from rule_builder.rules import And, CanReachLocation, CanReachRegion, Has, HasAl
 from . import items as i
 from . import locations as loc
 from .data import (ALEXANDER, BODY_PARTS, BOOT_LEVEL, CASES_BY_ID, DRAGONS, ENDINGS, MOUNT_LEVEL, PICNIC_LEVEL, POSES,
-                   QUESTION_LEVEL, SIT_LEVELS, STICK_LEVEL, WOUND_LEVEL, LevelCase, dragon_poses)
+                   QUESTION_LEVEL, STICK_LEVEL, WOUND_LEVEL, LevelCase, dragon_poses)
 
 if TYPE_CHECKING:
     from .world import DragNWashWorld
@@ -174,8 +174,7 @@ def _create_dragon(world: DragNWashWorld, dragon: str) -> None:
     if world.options.pose_checks == "per_dragon":
         checks |= {loc.of(dragon, pose): in_reach for pose in dragon_poses(dragon)}
     if dragon == ALEXANDER:
-        checks[loc.SIT] = in_reach & any_of(
-            CanReachRegion(case.name) for case in world.cases if case.level in SIT_LEVELS)
+        checks[loc.SIT] = in_reach
 
     adult_level = any_of(CanReachRegion(case.name) for case in world.cases
                          if case.dragon == dragon and case.has_wash and case.adult_touch)

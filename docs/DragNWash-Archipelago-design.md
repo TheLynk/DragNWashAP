@@ -3,7 +3,7 @@
 Version du document : 29 décembre 2026
 Version du jeu testée : 2026.11.13
 Version du DnW Mod Loader testée : 11/04/2026 (317a98f0)
-Phase : APWorld 0.1.1 écrit (`APWorld/dragnwash`, Archipelago 0.6.8). Le mod client n'est pas commencé.
+Phase : APWorld 0.1.2 écrit (`APWorld/dragnwash`, Archipelago 0.6.8). Le mod client n'est pas commencé.
 
 Légende :
 
@@ -417,7 +417,7 @@ Conrad n'a pas d'animation pour baisser la tête, et Alexander pas d'animation s
 
 - `once` : une seule fois dans la run, avec n'importe quel dragon.
 - `per_dragon` : une fois pour Ryan, une fois pour Conrad, une fois pour Alexander.
-- Logique : accès à un niveau avec lavage de ce dragon. Les niveaux 8 et 10 ne comptent pas. « Make Alexander Sit » demande le niveau 6, 9, 12 ou 15. **[Décidé, à confirmer en jeu]**
+- Logique : accès à un niveau avec lavage de ce dragon. Les niveaux 8 et 10 ne comptent pas. « Make Alexander Sit » suit la même règle : Alexander s'assoit dès le niveau 3 (confirmé, test A3).
 - Confirmé en jeu : le joueur choisit la patte que le dragon lève.
 - Gauche et droite sont celles du dragon, pas celles du joueur.
 - Le check part quand la position est atteinte, pas quand le joueur touche le dragon.
@@ -499,7 +499,7 @@ Le check du cœur part quand l'animation commence, pas au premier contact.
 
 **Trouvé (niveau 9, Alexander 3) :** le cœur est le bark `DragonBarkAnimationPlayVFX` « rubbed! », sur la 2e machine de réactions (`flinch1`). Il lance l'effet visuel **`HeartBurst`**. Le check « Heart » se base sur ce bark **[Décidé]**.
 
-**Visage arrosé [Proposé, idée du joueur] :** un jet du pistolet à eau sur le visage lance le bark `DragonBarkAnimationToggleBool` « Got sprayed in face, ACK », avec l'animation `Sputter` (le dragon crache). Vu dans les logs : Ryan (niveaux 7 et 13) et Conrad (niveau 14). **Alexander (niveau 9, confirmé) :** réaction différente, « Got sprayed in face for a while AGH », animation `ShakeWater` (il s'ébroue). Le mod accepte donc `Sputter` **ou** `ShakeWater`. Niveau 11 (Conrad) : `Sputter` à chaque jet court, `ShakeWater` quand le jet dure. Les deux réactions existent donc chez Conrad ; chez Alexander, seul `ShakeWater` a été vu. Ce n'est pas un dialogue : il n'y a aucune ligne de texte pour cette réaction. Check « Face Sprayed » par dragon **[Décidé : oui]** : 3 locations, qui demandent le pistolet à eau dans la logique.
+**Visage arrosé [Proposé, idée du joueur] :** un jet du pistolet à eau sur le visage lance le bark `DragonBarkAnimationToggleBool` « Got sprayed in face, ACK », avec l'animation `Sputter` (le dragon crache). Vu dans les logs : Ryan (niveaux 7 et 13) et Conrad (niveau 14). **Alexander (niveau 9, confirmé) :** réaction différente, « Got sprayed in face for a while AGH », animation `ShakeWater` (il s'ébroue). Le mod accepte donc `Sputter` **ou** `ShakeWater`. Niveau 11 (Conrad) : `Sputter` à chaque jet court, `ShakeWater` quand le jet dure. **Test A3 :** le visage arrosé marche dès les niveaux 1 (Ryan), 2 (Conrad) et 3 (Alexander). Ryan a aussi les deux réactions. Les deux réactions existent donc chez Conrad ; chez Alexander, seul `ShakeWater` a été vu. Ce n'est pas un dialogue : il n'y a aucune ligne de texte pour cette réaction. Check « Face Sprayed » par dragon **[Décidé : oui]** : 3 locations, qui demandent le pistolet à eau dans la logique.
 
 **Éponge sur la prise électrique [Proposé, idée du joueur] :** l'éponge, mouillée ou sèche, frottée sur la prise du mur (`map_prefab/colliders/flat_walls_collider`) lance l'effet `particles/light_spark_2/sparks` et `smoke_puff` (étincelles et fumée). Vu au niveau 1 avec une éponge sèche (`fillAmount` 0). Détection : le système de particules `light_spark_2/sparks` démarre pendant que le joueur tient l'éponge. **Plume de phénix [Proposé, idée du joueur] :** la plume est dans la poubelle (`Interactables/PhoenixFeatureSocket`, tool `PhoenixFeather`). Le joueur la range dans le tiroir (`PhoenixFeatureSocket (1)`). Le jeu met alors le drapeau `HasPhoenixFeather` à vrai : c'est la détection. Effet visuel : `phoenix_feather/phoenix_feather_armature/phoenix_embers`. Check « Store the Phoenix Feather » : 1 location, sans objet requis. **Apparition (confirmé par le joueur) :** la plume arrive dans la poubelle après la 1re botte jetée au niveau 6 (`DiscardedShoe` passe à vrai). Elle reste ensuite dans la poubelle aux niveaux suivants tant que `HasPhoenixFeather` est faux. ~~**Logique :** le check demande l'accès au niveau 6…~~ Remplacé par l'idée du joueur ci-dessous.
 
@@ -794,12 +794,12 @@ Checks accessibles au départ, avec `start_with_nothing: false` et `pose_checks:
 | Check | Ryan | Conrad | Alexander |
 |---|---|---|---|
 | Premier niveau lancé et introduction | 2 | 2 | 2 |
-| Positions | 7 | 6 | 6 |
+| Positions, avec « Make Alexander Sit » | 7 | 6 | 7 |
 | Parties du dragon à toucher | 7 | 7 | 7 |
 | Cœur et visage arrosé | 2 | 2 | 2 |
 | Musique et bouton du portail | 2 | 2 | 2 |
 | Prise | 3 | 3 | 3 |
-| **Total** | **23** | **22** | **22** |
+| **Total** | **23** | **22** | **23** |
 
 Au premier niveau, Conrad refuse de baisser la tête, et Alexander refuse de se mettre sur le dos (vérifié en jeu). Ryan fait les 7 positions.
 
