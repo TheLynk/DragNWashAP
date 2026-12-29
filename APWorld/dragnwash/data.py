@@ -100,6 +100,11 @@ class LevelCase:
         return bool(self.zones)
 
     @property
+    def accepts_touch(self) -> bool:
+        """Positions, touch and heart work here. The picnic has no wash, but it accepts them."""
+        return self.has_wash or self.level == PICNIC_LEVEL
+
+    @property
     def needed_zones(self) -> frozenset[str]:
         return self.zones | self.minor_zones
 

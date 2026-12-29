@@ -5,7 +5,7 @@ Mise à jour : 29 décembre 2026
 | Partie | Quand | Outil |
 |---|---|---|
 | A. Tests en jeu | Maintenant | DnW AP Probe 0.2.12 |
-| B. Tests Archipelago | Maintenant | Archipelago 0.6.8, APWorld 0.1.2 |
+| B. Tests Archipelago | Maintenant | Archipelago 0.6.8, APWorld 0.1.3 |
 | C. Tests en jeu avec Archipelago | Après la livraison du mod client | Mod client |
 
 Règles :
@@ -19,7 +19,7 @@ Règles :
 
 ## A. Tests en jeu, maintenant
 
-A1, A2 et A3 sont faits (29 décembre 2026). Suite : A4 à A7.
+A1 à A4 sont faits (29 décembre 2026). Suite : A5 à A7.
 
 ### A1. Zones sales — fait
 
@@ -68,7 +68,9 @@ Charge chaque niveau avec F1, puis fais entrer le dragon.
 
 **Envoie :** le tableau et `probe-log.txt`.
 
-### A4. Positions au niveau 10
+### A4. Positions au niveau 10 — fait
+
+**Résultat :** Ryan accepte les 7 positions. Le cœur marche aussi.
 
 1. Appuie sur F1. Charge le niveau 10.
 2. Essaie les 7 positions de Ryan.

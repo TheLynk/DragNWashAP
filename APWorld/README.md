@@ -1,6 +1,6 @@
 # APWorld Drag'n Wash
 
-Version 0.1.2, pour Archipelago 0.6.8 ou plus. Nom de jeu Archipelago : « Drag'n Wash ».
+Version 0.1.3, pour Archipelago 0.6.8 ou plus. Nom de jeu Archipelago : « Drag'n Wash ».
 
 Base : `docs/DragNWash-Archipelago-design.md`. C'est la source de vérité.
 

@@ -87,6 +87,17 @@ class TestMountLevel(DragNWashTestBase):
         self.assertFalse(self.can_reach_location("Conrad - Private Area Touched"))
 
 
+class TestPicnicLevel(DragNWashTestBase):
+    options = {"starting_dragon": "conrad", "level_unlock": "individual"}
+
+    def test_touch_without_wash(self) -> None:
+        self.assertFalse(self.can_reach_location("Head Lowered"))  # Conrad has no such position
+        self.collect_by_name("Level Unlock: Ryan 4")
+        for name in ("Head Lowered", "Ryan - Head Touched", "Ryan - Heart Animation"):
+            self.assertTrue(self.can_reach_location(name), name)
+        self.assertFalse(self.can_reach_location("Ryan - Face Sprayed"))
+
+
 class TestAlexanderEnding(DragNWashTestBase):
     options = {"goal": "specific_romance", "specific_route": "alexander"}
 

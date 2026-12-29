@@ -166,11 +166,13 @@ def _create_case(world: DragNWashWorld, case: LevelCase) -> None:
 
 
 def _create_dragon(world: DragNWashWorld, dragon: str) -> None:
-    """Checks that work in any washing level of this dragon (section 6.2)."""
+    """Checks that work in any level where you can touch this dragon (section 6.2)."""
     in_reach = Has(i.GATE)
     checks: dict[str, Rule] = {loc.of(dragon, f"{part} Touched"): in_reach for part in BODY_PARTS}
     checks[loc.of(dragon, "Heart Animation")] = in_reach
-    checks[loc.of(dragon, "Face Sprayed")] = in_reach & Has(i.WATER_GUN)
+    # The water reaction is only confirmed in washing levels.
+    checks[loc.of(dragon, "Face Sprayed")] = in_reach & Has(i.WATER_GUN) & any_of(
+        CanReachRegion(case.name) for case in world.cases if case.dragon == dragon and case.has_wash)
     if world.options.pose_checks == "per_dragon":
         checks |= {loc.of(dragon, pose): in_reach for pose in dragon_poses(dragon)}
     if dragon == ALEXANDER:

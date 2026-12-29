@@ -3,7 +3,7 @@
 Version du document : 29 décembre 2026
 Version du jeu testée : 2026.11.13
 Version du DnW Mod Loader testée : 11/04/2026 (317a98f0)
-Phase : APWorld 0.1.2 écrit (`APWorld/dragnwash`, Archipelago 0.6.8). Le mod client n'est pas commencé.
+Phase : APWorld 0.1.3 écrit (`APWorld/dragnwash`, Archipelago 0.6.8). Le mod client n'est pas commencé.
 
 Légende :
 
@@ -417,7 +417,7 @@ Conrad n'a pas d'animation pour baisser la tête, et Alexander pas d'animation s
 
 - `once` : une seule fois dans la run, avec n'importe quel dragon.
 - `per_dragon` : une fois pour Ryan, une fois pour Conrad, une fois pour Alexander.
-- Logique : accès à un niveau avec lavage de ce dragon. Les niveaux 8 et 10 ne comptent pas. « Make Alexander Sit » suit la même règle : Alexander s'assoit dès le niveau 3 (confirmé, test A3).
+- Logique : accès à un niveau avec lavage de ce dragon, ou au niveau 10 pour Ryan (7 positions et cœur confirmés, test A4). Le niveau 8 ne compte pas. **[Décidé]** Le visage arrosé demande un niveau avec lavage. « Make Alexander Sit » suit la même règle : Alexander s'assoit dès le niveau 3 (confirmé, test A3).
 - Confirmé en jeu : le joueur choisit la patte que le dragon lève.
 - Gauche et droite sont celles du dragon, pas celles du joueur.
 - Le check part quand la position est atteinte, pas quand le joueur touche le dragon.
