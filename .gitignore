@@ -1,0 +1,42 @@
+# --- Fichiers du jeu : ne jamais publier ---
+Plugin/reference/
+*.assets
+*.bundle
+
+# --- Builds et paquets : à mettre dans les Releases GitHub, pas dans le dépôt ---
+Plugin/**/package/
+Plugin/**/bin/
+Plugin/**/obj/
+Plugin/**/*.zip
+Plugin/**/DnWAPProbe.dll
+# Le faux loader pour compiler (écrit par nous) reste publié :
+!Plugin/**/stub/DnWModLoader.dll
+
+# DLL Unity copiées pour compiler (fichiers du moteur)
+Plugin/**/unity/
+UnityEngine*.dll
+Assembly-CSharp*.dll
+
+# --- Logs et sauvegardes de test ---
+*.log
+probe-log*.txt
+*.sav
+
+# --- APWorld (Python) ---
+__pycache__/
+*.py[cod]
+*.apworld
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# --- Éditeurs et système ---
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+desktop.ini
