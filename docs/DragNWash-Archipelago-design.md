@@ -1,15 +1,16 @@
 # Drag'n Wash Archipelago : document de conception
 
-Version du document : 18 décembre 2026
+Version du document : 29 décembre 2026
 Version du jeu testée : 2026.11.13
 Version du DnW Mod Loader testée : 11/04/2026 (317a98f0)
-Phase : brainstorming. Aucun code n'est écrit.
+Phase : APWorld 0.1.0 écrit (`APWorld/dragnwash`, Archipelago 0.6.8). Le mod client n'est pas commencé.
 
 Légende :
 
 - **[Décidé]** : choix validé.
 - **[Proposé]** : idée à valider.
 - **[À tester]** : dépend du code du jeu.
+- **[Décidé, à confirmer en jeu]** : valeur utilisée dans l'APWorld. Un test peut la corriger.
 
 ---
 
@@ -133,7 +134,7 @@ Message proposé :
 
 > Drag'n Wash (NomDuJoueur) : clean_percent_step vaut 1, mais l'hôte demande au moins 5. La valeur 5 est utilisée.
 
-Code côté `.apworld` (non testé) :
+Code côté `.apworld` : voir `APWorld/dragnwash/world.py` (testé avec Archipelago 0.6.8). Première idée du code :
 
 ```python
 import logging
@@ -181,6 +182,7 @@ Règles :
 1. Un niveau compte quand le dragon part satisfait.
 2. Un niveau compte une seule fois.
 3. Les niveaux 8 et 10 comptent aussi, quand ils sont présents.
+   - Deux versions de route du même niveau comptent une seule fois **[Décidé]**.
 4. Une fin compte au début de sa scène. Le joueur peut passer la scène.
 5. Une fin vue est enregistrée pour toujours.
 
@@ -216,10 +218,12 @@ Après le niveau 15, le jeu charge la scène, puis le générique. Le mod doit r
 | Zones | Tête, ventre, queue, pattes groupées ou séparées | 4 | 21 |
 | Éponges | Unique, ou une par dragon | 1 | 3 |
 | Outils | Seau, pistolet à eau, robinet, bouton du portail, jukebox, escabeau, pied-de-biche, trousse de soins, poubelle | 9 | 9 |
+| Plume | Phoenix Feather | 1 | 1 |
+| Pique-nique | 4 aliments, avec `picnic_items: true` | 0 | 4 |
 | Caisses | 2 items « Caisse » identiques | 2 | 2 |
 | Support | `single` : 1 item complet / `split` : support + gaine | 1 | 6 |
 | Confiance progressive | 3 paliers | 3 | 9 |
-| **Total, `adult_content: true`** | | **38** | **68** |
+| **Total, `adult_content: true`** | | **39** | **73** |
 
 Avec `adult_content: false`, le niveau 8, le support, la gaine et la confiance progressive sont retirés. Le pied-de-biche et les caisses restent, car ils ne sont pas du contenu adulte :
 
@@ -230,14 +234,16 @@ Avec `adult_content: false`, le niveau 8, le support, la gaine et la confiance p
 | Zones | 4 | 21 |
 | Éponges | 1 | 3 |
 | Outils | 9 | 9 |
+| Plume | 1 | 1 |
+| Pique-nique | 0 | 4 |
 | Caisses | 2 | 2 |
-| **Total, `adult_content: false`** | **33** | **52** |
+| **Total, `adult_content: false`** | **34** | **57** |
 
 **Robinet [Décidé, idée du joueur] :** le robinet (`Interactables/WaterSource`) devient un item, « Faucet ». Il sert à remplir le seau. Dans la logique, remplir le seau demande **le robinet ou le pistolet à eau**, car le pistolet à eau peut aussi remplir le seau (vu en jeu). Avec `start_with_nothing: false`, le robinet est donné au départ.
 
 Le seau et le pistolet à eau sont aussi des items **[Décidé]**. Ils sont communs aux trois dragons. Avec `start_with_nothing: false`, ils sont donnés au départ, avec l'éponge.
 
-La route Alexander contient aussi Ryan + Conrad, car le jeu le demande.
+La route Alexander contient aussi Ryan + Conrad, car le jeu le demande. Son item ouvre donc aussi les cases 11-3, 13-3, 14-3 et 15-3. La fin Alexander demande cet item **[Décidé]**.
 
 #### Nombre d'items de zone [Décidé]
 
@@ -272,7 +278,7 @@ Dans le jeu normal, le support et la gaine arrivent dans deux caisses différent
 | Check « Première caisse ouverte » | 1 caisse + pied-de-biche |
 | Check « Deuxième caisse ouverte » | 2 caisses + pied-de-biche |
 
-- Les caisses peuvent être ouvertes dans n'importe quel niveau. **[À tester]**
+- Les caisses peuvent être ouvertes dans n'importe quel niveau. **[Décidé, à confirmer en jeu]** Confirmé au niveau 9 (14.2.0).
 - Une caisse ouverte ne revient pas.
 
 **Vu en jeu (niveau 8, Conrad 3) :**
@@ -348,7 +354,9 @@ Il n'y a aucun piège par défaut (`trap_percentage: 0`). Le joueur choisit la p
 | Caisses ouvertes, une fois chacune dans la run | 2 |
 | Niveau 9 : toutes les questions posées | 1 |
 | Niveau 10 : panier, œuf, jambon, raisin, melon | 5 |
-| **Total** | **90** |
+| **Total, une seule version par niveau** | **90** |
+
+Les 7 cases de route en plus (8.3) ajoutent 35 checks avec `steps` : lancé, terminé et 3 dialogues par case. Elles en ajoutent 21 avec `simple`.
 
 **Option `wound_checks` [Décidé] :** `single` (défaut) donne 1 check « All Wounds Bandaged ». `split` donne 1 check par blessure, comme les branches : 5 checks, soit 4 de plus. Les totaux de ce document utilisent `single`.
 
@@ -361,7 +369,7 @@ Il n'y a aucun piège par défaut (`trap_percentage: 0`). Le joueur choisit la p
 | `false` (défaut) | Les 4 aliments sont dans le panier, comme dans le jeu de base |
 | `true` | 4 items de progression en plus. Les aliments absents ne sont pas dans le panier |
 
-Les totaux d'items de 6.5 ne comptent pas encore cette option : avec `true`, ajoute 4 items de progression.
+Les maximums d'items de 6.5 comptent ces 4 items.
 
 Sans le niveau 8, il reste 85 checks fixes.
 
@@ -380,7 +388,7 @@ Le dialogue du milieu s'ouvre quand la barre « PROPRE » arrive à la moitié. 
 | Dialogue de fin fini | Tous, sauf 10 | 14 |
 | **Total** | | **42** |
 
-- `simple` : un seul check de dialogue par niveau, donc 15.
+- `simple` : un seul check de dialogue par niveau, donc 15. Il part à la fin de l'introduction **[Décidé, à confirmer en jeu]**.
 - Sans le niveau 8 : 40 checks avec `steps`, 14 avec `simple`.
 - Le niveau 10 a ses dialogues dans les aliments du pique-nique. Ils ont déjà leurs checks.
 - Certains dialogues changent selon la route. N'importe quelle version donne le check.
@@ -409,7 +417,7 @@ Conrad n'a pas d'animation pour baisser la tête, et Alexander pas d'animation s
 
 - `once` : une seule fois dans la run, avec n'importe quel dragon.
 - `per_dragon` : une fois pour Ryan, une fois pour Conrad, une fois pour Alexander.
-- Logique : accès à un niveau où le dragon accepte cette position. **[À tester]**
+- Logique : accès à un niveau avec lavage de ce dragon. Les niveaux 8 et 10 ne comptent pas. « Make Alexander Sit » demande le niveau 6, 9, 12 ou 15. **[Décidé, à confirmer en jeu]**
 - Confirmé en jeu : le joueur choisit la patte que le dragon lève.
 - Gauche et droite sont celles du dragon, pas celles du joueur.
 - Le check part quand la position est atteinte, pas quand le joueur touche le dragon.
@@ -495,13 +503,26 @@ Le check du cœur part quand l'animation commence, pas au premier contact.
 
 **Éponge sur la prise électrique [Proposé, idée du joueur] :** l'éponge, mouillée ou sèche, frottée sur la prise du mur (`map_prefab/colliders/flat_walls_collider`) lance l'effet `particles/light_spark_2/sparks` et `smoke_puff` (étincelles et fumée). Vu au niveau 1 avec une éponge sèche (`fillAmount` 0). Détection : le système de particules `light_spark_2/sparks` démarre pendant que le joueur tient l'éponge. **Plume de phénix [Proposé, idée du joueur] :** la plume est dans la poubelle (`Interactables/PhoenixFeatureSocket`, tool `PhoenixFeather`). Le joueur la range dans le tiroir (`PhoenixFeatureSocket (1)`). Le jeu met alors le drapeau `HasPhoenixFeather` à vrai : c'est la détection. Effet visuel : `phoenix_feather/phoenix_feather_armature/phoenix_embers`. Check « Store the Phoenix Feather » : 1 location, sans objet requis. **Apparition (confirmé par le joueur) :** la plume arrive dans la poubelle après la 1re botte jetée au niveau 6 (`DiscardedShoe` passe à vrai). Elle reste ensuite dans la poubelle aux niveaux suivants tant que `HasPhoenixFeather` est faux. ~~**Logique :** le check demande l'accès au niveau 6…~~ Remplacé par l'idée du joueur ci-dessous.
 
-**Item « Phoenix Feather » [Proposé, idée du joueur] :** la plume devient un item AP (classe : progression, 1 exemplaire). Règles :
+**Item « Phoenix Feather » [Décidé, idée du joueur] :** la plume devient un item AP (classe : progression, 1 exemplaire). Règles :
 1. Sans l'item, le mod bloque et cache la plume (`PhoenixFeatureSocket`, comme F6), même après les bottes.
 2. Quand l'item arrive, le mod montre la plume dans la poubelle, dans n'importe quel niveau.
-3. Le check « Store the Phoenix Feather » (plume rangée dans le tiroir, `HasPhoenixFeather` vrai) demande seulement l'item dans la logique.
+3. Le check « Store the Phoenix Feather » (plume rangée dans le tiroir, `HasPhoenixFeather` vrai) demande l'item **et la poubelle** (« Trash Can »), car la plume est dedans.
 **Confirmé (sonde 0.2.12) :** mettre `DiscardedShoe` à vrai fait apparaître la plume hors du niveau 6 (niveau 3, plume prise puis rangée, `HasPhoenixFeather` vrai). Le mod peut donc donner la plume quand l'item arrive. **Confirmé (0.2.12)** : le niveau 6 avec `DiscardedShoe` déjà vrai marche. Les 2 bottes s'enlèvent et vont à la poubelle, la barre des bottes avance. La plume est déjà dans la poubelle au niveau 6. Donner la plume tôt ne casse donc pas le niveau 6.
 
-**Prise électrique, confirmé (0.2.4) :** éponge sèche, éponge mouillée et **main nue** lancent toutes les étincelles (clic sur `map_prefab/particles/light_spark_2`). Check « Touch the Outlet » : 1 location, **sans objet requis** (la main suffit). Option : 2 checks de plus (éponge sèche, éponge mouillée) qui demandent l'éponge. **[À décider]**
+**Prise électrique, confirmé (0.2.4) :** éponge sèche, éponge mouillée et **main nue** lancent toutes les étincelles (clic sur `map_prefab/particles/light_spark_2`). **[Décidé]** : 3 checks, sur n'importe quelle prise du jeu.
+
+| Check | Condition |
+|---|---|
+| Touch the Outlet (Hand) | Aucune |
+| Touch the Outlet (Dry Sponge) | Éponge |
+| Touch the Outlet (Wet Sponge) | Éponge + seau + robinet ou pistolet à eau |
+
+**Seconde prise [plus tard] :** le jeu a une seconde prise. Elle n'est pas encore cherchée. Plus tard, chaque prise aura ses 3 checks, donc 6 au total. Deux idées du joueur pour distinguer les prises :
+
+1. Lire la position du joueur.
+2. Créer une zone invisible qui détecte le joueur.
+
+Dans l'APWorld, `SECOND_OUTLET` (fichier `data.py`) ajoute ces 3 checks. Leurs noms et leurs identifiants sont déjà réservés.
 
 ### 6.3 Checks de propreté
 
@@ -519,32 +540,47 @@ Règles :
 4. Si le niveau se termine avant 100 %, le mod envoie les paliers restants **[Décidé]**. Exemple : le niveau finit à 95 %, donc le joueur reçoit aussi les checks jusqu'à 100 %.
    - Cela vaut pour toutes les zones déjà débloquées.
    - Une zone encore bloquée ne donne rien. Le joueur la fera en rejouant le niveau. **[Proposé]**
-5. Seules les zones sales du niveau deviennent des checks.
+5. Seules les zones sales du niveau deviennent des checks. Une zone avec moins de 50 texels sales ne donne pas de check. La logique la demande quand même pour finir le niveau. **[Décidé, à confirmer en jeu]**
 6. **Barre utilisée [Proposé] :** la barre « PROPRE » à l'écran (`ProgressBarClean` dans le jeu), pas `GetCleanPercentage()`. Raison : au niveau de Conrad 2, `GetCleanPercentage()` compte aussi les bandages. Chaque bandage ajoute 5 %, donc 25 % pour les 5. Ensuite, le lavage compte pour les 75 % restants. Les tâches ont déjà leurs propres checks.
 7. Vu avec DnW AP Probe : pendant le rinçage, la barre saute d'environ 86 % à 100 % en une fois. Les derniers paliers partent donc ensemble. C'est normal, la règle 2 le prévoit.
 8. Le mod compte encore des taches après ce saut, par exemple dans la bouche. Une zone compte donc comme propre à 100 % quand la barre du jeu atteint 100 %. **[Proposé]**
 9. **Saleté sur les parties intimes :** vue au niveau 14 (Conrad 5, route Ryan + Conrad) et au niveau 15 (Alexander 5, un peu). Au niveau 15, elle existe avant le choix de romance : elle ne dépend donc pas seulement de la route. **[Proposé]** : compter cette saleté dans la zone **Corps**. Pas de nouvel item de zone, et pas de nom adulte quand le contenu adulte est désactivé.
 
-Total en mode `global`, avec `pose_checks: once` et `dialogue_checks: steps`. Ajoute 12 avec `per_dragon`. Avec `simple`, retire 27, ou 26 sans le niveau 8 :
+Total en mode `global`, avec `pose_checks: once` et `dialogue_checks: steps`. Ajoute 12 avec `per_dragon`. Avec `simple`, retire 41, ou 40 sans le niveau 8 :
 
-| Échelon | Paliers par niveau | `adult_content: true` | `adult_content: false` |
+| Échelon | Paliers par case | `adult_content: true` | `adult_content: false` |
 |---|---|---|---|
-| 1 % | 100 | 1444 | 1418 |
-| 5 % | 20 | 404 | 378 |
-| 10 % | 10 | 274 | 248 |
-| 25 % | 4 | 196 | 170 |
-| 50 % | 2 | 170 | 144 |
+| 1 % | 100 | 2202 | 2161 |
+| 5 % | 20 | 602 | 561 |
+| 10 % | 10 | 402 | 361 |
+| 25 % | 4 | 282 | 241 |
+| 50 % | 2 | 242 | 201 |
 
-Les totaux des modes `zones` et `zones_percent` dépendent des zones sales de chaque niveau. **[À tester]**
+Zones qui donnent des checks (`data.py`) :
+
+| Case | Zones | Source |
+|---|---|---|
+| 1, 2, 3, 9, 11-3 | Toutes, en attendant le test A1 | **[À tester]** |
+| 4, 5, 15-1/2, 15-3 | Toutes | Mesuré |
+| 6 | Tête, ventre, pattes arrière | Mesuré |
+| 7, 11-1, 11-2 | Tête, pattes avant | Mesuré |
+| 12 | Tête, ventre, patte avant gauche | Mesuré |
+| 13-1, 13-2, 13-3 | Tête, pattes avant (ventre : 9 texels, sans check) | Mesuré |
+| 14-1, 14-2 | Tête, queue, 4 pattes | Mesuré |
+| 14-3 | Tête, ventre (saleté intime), patte avant gauche (queue : 1 texel, patte avant droite : 10, sans check) | Mesuré |
+
+Total des zones : **63** avec `paw_unlock: grouped`, **103** avec `split`. Le test A1 peut faire baisser ces nombres.
 
 ### 6.4 Checks adultes (`adult_content: true`)
 
 | Check | Niveaux | Nombre |
 |---|---|---|
-| Finition spéciale | 2 (confirmé en jeu), 8, 9, 10, 11, 12, 13, 14, 15 | 9 |
-| Support utilisé | 8, 10, 11, 12, 13, 15 | 6 |
-| Zone intime touchée et arrosée (`intimate_checks: unified`) | Tous | 6 |
-| **Total** | | **21** |
+| Finition spéciale | 2 (confirmé en jeu), 8, 9, 10, 11 (×3), 12, 13 (×3), 14 (×3), 15 (×2) | 16 |
+| Support utilisé | 8, 10, 11 (×3), 12, 13 (×3), 14 (×3), 15 (×2) | 14 |
+| Zone intime touchée et arrosée (`intimate_checks: unified`) | Tous, sauf 5 | 6 |
+| **Total** | | **36** |
+
+Le nombre entre parenthèses compte les versions de route (8.3).
 
 **Checks intimes [Décidé] :** toucher avec la main et arroser au pistolet à eau la zone intime de chaque dragon, une première fois. Ces checks existent seulement avec `adult_content: true`. Option `intimate_checks` :
 
@@ -596,40 +632,45 @@ Les totaux de ce document utilisent `unified`. Avec `individual`, ajoute 12 loca
 
 ### 6.5 Minimum et maximum
 
-Calcul fait sur toutes les combinaisons d'options.
+Recalculé le 29 décembre 2026, avec les cases de route. Les tests de l'APWorld vérifient les minimums, et les maximums à 5 %.
 
-**Locations**
+Règle de comptage **[Décidé]** : une version de route a ses propres checks « lancé », « terminé », dialogues, propreté, finition et support. Les positions et le toucher comptent une fois par run (6.2).
 
-| | `adult_content: true` | `adult_content: false` |
+**Locations** (`true` et `false` = `adult_content`)
+
+| Groupe | Min. `true` | Min. `false` | Max. `true` | Max. `false` |
+|---|---|---|---|---|
+| Lancé + terminé (22 ou 21 cases) | 44 | 42 | 44 | 42 |
+| Dialogues (`simple` / `steps`) | 22 | 21 | 63 | 61 |
+| Tâches (max. : `wound_checks: split`) | 18 | 17 | 22 | 21 |
+| Positions, avec « Make Alexander Sit » | 8 | 8 | 20 | 20 |
+| Toucher | 21 | 21 | 21 | 21 |
+| Cœur, musique, portail | 5 | 5 | 5 | 5 |
+| Visage arrosé (3), prise (3), plume (1) | 7 | 7 | 7 | 7 |
+| Checks adultes (max. : `intimate_checks: individual`) | 36 | 0 | 48 | 0 |
+| Propreté, 20 cases avec lavage, mode `global` | 20 | 20 | 2000 | 2000 |
+| **Total** | **181** | **141** | **2230** | **2177** |
+
+| Autres totaux | `true` | `false` |
 |---|---|---|
-| **Minimum** | **130** | **105** |
-| **Maximum en mode `global`** | **1456** | **1430** |
-| **Maximum théorique en mode `zones_percent`** | **9256** | **9230** |
+| Options par défaut | 265 | 224 |
+| Maximum `global`, limite de l'hôte à 5 % | 630 | 577 |
+| Maximum `zones_percent` à 1 % | 10530 | 10477 |
+| Maximum `zones_percent`, limite de l'hôte à 5 % | 2290 | 2237 |
 
-Avec la limite par défaut du `host.yaml` (5 %) :
-
-| | `adult_content: true` | `adult_content: false` |
-|---|---|---|
-| Maximum en mode `global` | 416 | 390 |
-| Maximum théorique en mode `zones_percent` | 1976 | 1950 |
-
-- Minimum : `dialogue_checks: simple`, `pose_checks: once`, `clean_percent_step: 100`.
-- Maximum : `dialogue_checks: steps`, `pose_checks: per_dragon`, `clean_percent_step: 1`.
-- Le maximum théorique demande aussi `paw_unlock: split`. Il suppose que les 7 zones sont sales dans les 13 niveaux avec lavage. Le vrai nombre sera plus bas. **[À tester]**
+- Minimum : `dialogue_checks: simple`, `pose_checks: once`, `clean_checks: global`, `clean_percent_step: 100`.
+- Les totaux avec des zones utilisent la table de 6.3. Le test A1 peut les faire baisser.
 
 **Items**
 
-| | `adult_content: true` | `adult_content: false` |
-|---|---|---|
-| Progression, minimum | 38 | 33 |
-| Progression, maximum | 68 | 52 |
-| Useful, minimum | 15 | 15 |
-| Useful, maximum | 33 | 33 |
-| **Progression + useful, minimum** | **53** | **48** |
-| **Progression + useful, maximum** | **101** | **85** |
+| | Min. `true` | Min. `false` | Max. `true` | Max. `false` |
+|---|---|---|---|---|
+| Progression | 39 | 34 | 73 | 57 |
+| Useful | 15 | 15 | 33 | 33 |
+| **Total** | **54** | **49** | **106** | **90** |
 
-- Progression, minimum : toutes les options sur `shared`, `single`, `grouped`.
-- Progression, maximum : toutes les options sur `per_dragon` et `split`.
+- Progression, minimum : toutes les options sur `shared`, `single`, `grouped`, et `picnic_items: false`.
+- Progression, maximum : toutes les options sur `per_dragon` et `split`, et `picnic_items: true`.
 - Useful, maximum : `sponge_unlock: per_dragon` et `sponge_upgrades: per_sponge`.
 - Ces nombres comptent les items donnés au départ. Avec `start_with_nothing: false`, l'équipement de base est donné dès le début : 6 items, ou 8 avec `sponge_unlock: per_dragon`. Du remplissage prend leur place.
 
@@ -637,7 +678,7 @@ Avec la limite par défaut du `host.yaml` (5 %) :
 
 | | `adult_content: true` | `adult_content: false` |
 |---|---|---|
-| Moins de locations, plus d'items | 130 − 101 = **29** | 105 − 85 = **20** |
+| Moins de locations, plus d'items | 181 − 106 = **75** | 141 − 90 = **51** |
 
 Il y a donc toujours assez de locations. Aucune combinaison n'oblige à retirer des améliorations.
 
@@ -654,7 +695,8 @@ Il y a donc toujours assez de locations. Aucune combinaison n'oblige à retirer 
 | Niveau 1 du dragon de départ | Aucune condition | Aucune condition |
 | Niveau N du dragon de départ | N − 1 items progressifs de ce dragon | Item du niveau |
 | Niveau N d'un autre dragon | N items progressifs de ce dragon | Item du niveau |
-| Niveaux 11 à 15 | En plus : au moins une route | En plus : au moins une route |
+| Niveau 12 | En plus : au moins une route | En plus : au moins une route |
+| Cases 11, 13, 14 et 15 | En plus : la route de la case (8.3) | En plus : la route de la case (8.3) |
 
 - Il y a toujours 14 items de niveau, ou 13 sans le niveau 8 : 4 pour le dragon de départ et 5 pour chaque autre dragon. Conrad en a un de moins sans le niveau 8.
 - `random` existe déjà dans Archipelago pour ce type d'option. Il tire un des trois dragons au hasard à la génération.
@@ -666,8 +708,8 @@ Sans le niveau 8, Conrad a 4 cases : 1, 2, 4 et 5. Le troisième « Conrad progr
 | Check | Condition, en plus de l'accès au niveau |
 |---|---|
 | Niveau lancé | Aucune |
-| Introduction finie | Aucune |
-| Dialogue du milieu fini | Bouton du portail + éponge + seau + assez de zones pour la moitié de « PROPRE » **[Décidé]** |
+| Introduction finie | Bouton du portail, jusqu'au test A2 **[À tester]**. Niveau 8 : en plus, support, et gaine si `split`, car Conrad arrive après le montage |
+| Dialogue du milieu fini, questions du niveau 9 | Bouton du portail + éponge + seau + **toutes les zones sales du niveau** **[Décidé, 29 décembre 2026]** |
 | Dialogue de fin fini | Même condition que « Niveau terminé » |
 | Position du dragon | Aucune, si le niveau la permet |
 | Animation de cœur | Accès à un niveau de ce dragon |
@@ -675,9 +717,9 @@ Sans le niveau 8, Conrad a 4 cases : 1, 2, 4 et 5. Le troisième « Conrad progr
 | Bouton du portail appuyé | Bouton du portail |
 | Positions, toucher, cœur, lavage | En plus : bouton du portail, car le dragon doit entrer |
 | Partie touchée | Accès à un niveau de ce dragon |
-| Propreté d'une zone | Éponge du dragon + seau + zone |
+| Propreté d'une zone | Éponge du dragon + seau + robinet ou pistolet à eau + zone |
 | Propreté globale à 100 % | Éponge + seau + toutes les zones sales du niveau |
-| Propreté globale, paliers plus bas | Éponge + seau + une partie des zones **[À tester]** |
+| Propreté globale, paliers plus bas | Même condition que 100 % : toutes les zones sales **[Décidé, 29 décembre 2026]** |
 | Niveau terminé, avec lavage | Éponge + seau + pistolet à eau + toutes les zones sales + outils du niveau |
 | Niveaux 2 et 6, lavage et fin | Poubelle |
 | Niveau 5, lavage et fin | Trousse de soins |
@@ -687,7 +729,10 @@ Sans le niveau 8, Conrad a 4 cases : 1, 2, 4 et 5. Le troisième « Conrad progr
 | Niveau 8, support monté | Support |
 | Niveau 8 terminé | Support + gaine si `split` + confiance ×3 |
 | Finition spéciale | Confiance ×3 |
-| Support utilisé | Support + gaine si `split` + confiance ×2 **[À tester]** |
+| Support utilisé | Support + gaine si `split` + confiance ×2 **[Décidé, à confirmer en jeu]** |
+| Visage arrosé | Bouton du portail + pistolet à eau |
+| Plume rangée | Phoenix Feather + poubelle |
+| Prise | Voir 6.2 |
 
 **Confirmé en jeu :** l'éponge nettoie seulement quand elle est mouillée avec le seau. L'éponge et le seau vont donc toujours ensemble dans la logique. Le pistolet à eau seul n'enlève pas la saleté. Il rince le savon, et il faut tout rincer pour finir le niveau.
 
@@ -736,45 +781,41 @@ L'escabeau n'est pas obligatoire dans le jeu : toucher Alexander le fait aussi s
 - Les autres outils sont toujours des items : escabeau, pied-de-biche, trousse de soins, poubelle, support.
 - Les zones sont toujours des items. Aucune n'est donnée au départ, dans les deux cas.
 
-Checks accessibles au départ, sans aucun item :
+Checks accessibles au départ, avec `start_with_nothing: false` et `pose_checks: once` :
 
-| Check | Nombre |
-|---|---|
-| Premier niveau lancé et introduction | 2 |
-| Positions, avec `pose_checks: once` | 7 avec Ryan, 6 avec Conrad ou Alexander |
-| Parties du dragon de départ à toucher | 7 |
-| Animation de cœur du dragon de départ | 1 |
-| Musique et bouton du portail | 2 |
-| **Total avec Ryan** | **19** |
-| **Total avec Conrad ou Alexander** | **18** |
+| Check | Ryan | Conrad | Alexander |
+|---|---|---|---|
+| Premier niveau lancé et introduction | 2 | 2 | 2 |
+| Positions | 7 | 6 | 6 |
+| Parties du dragon à toucher | 7 | 7 | 7 |
+| Cœur et visage arrosé | 2 | 2 | 2 |
+| Musique et bouton du portail | 2 | 2 | 2 |
+| Prise | 3 | 3 | 3 |
+| **Total** | **23** | **22** | **22** |
 
 Au premier niveau, Conrad refuse de baisser la tête, et Alexander refuse de se mettre sur le dos (vérifié en jeu). Ryan fait les 7 positions.
 
-Ces totaux valent pour `start_with_nothing: false`. Avec `true`, le portail est fermé et le jukebox bloqué. Il reste seulement :
-
-| Check | Nombre |
-|---|---|
-| Premier niveau lancé | 1 |
-| Introduction, si elle part avant l'entrée du dragon | 0 ou 1 **[À tester]** |
-| **Total** | **1 ou 2** |
-
-Le risque d'échec de génération est donc **élevé** avec `true`, surtout en solo. Voir la section 7.4.
-
-
-- Ces nombres supposent que le dragon de départ accepte toutes les positions à son premier niveau. **[À tester]**
-- Il n'y a pas d'autre sécurité pour l'instant : Archipelago ne place aucun item en avance.
-- Ces checks devraient suffire pour éviter un échec de génération. Il faudra le vérifier avec beaucoup de générations, surtout en solo.
+Avec `start_with_nothing: true`, il reste **2** checks : le premier niveau lancé, et la prise avec la main. L'introduction fera **3** si elle part avant l'ouverture du portail (test A2).
 
 ### 7.4 Départ avec `start_with_nothing: true`
 
 **[Décidé] : choix A, aucune sécurité pour l'instant.** Si les générations en solo échouent trop souvent pendant les tests, on passe au choix B.
 
-Avec 1 ou 2 checks au départ, Archipelago peut échouer à placer les items. Choix possibles :
+**Mesure (APWorld 0.1.0) :**
+
+| Partie | Échecs |
+|---|---|
+| Solo, `true`, autres options par défaut | 4 sur 300 |
+| Solo, `true`, autres options au hasard | 10 sur 300 |
+| 3 joueurs Drag'n Wash, `true` | 0 sur 100 |
+| `false`, solo et 3 joueurs | 0 sur 1100 |
+
+Avec 2 ou 3 checks au départ, Archipelago peut échouer à placer les items. Choix possibles :
 
 | Choix | Effet |
 |---|---|
 | A. Aucune sécurité | Fidèle à la run difficile. Échecs fréquents en solo |
-| B. Le bouton du portail est placé tôt (`early_items`) | Le joueur le reçoit vite. Les 19 checks de départ s'ouvrent ensuite |
+| B. Le bouton du portail est placé tôt (`early_items`) | Le joueur le reçoit vite. Les checks de départ s'ouvrent ensuite |
 | C. Le bouton du portail est toujours donné | Le plus sûr. Un item de moins à attendre |
 
 ---
@@ -814,7 +855,7 @@ Comportement :
 5. Le joueur choisit la version de route de chaque niveau dans le menu (8.3). Ce choix remplace les choix faits dans les dialogues.
 6. Si la connexion est perdue, le joueur continue. Les checks partent au retour du serveur.
 
-### 8.3 Versions de route des niveaux [Proposé, idée du joueur]
+### 8.3 Versions de route des niveaux [Décidé, idée du joueur]
 
 Certains niveaux changent selon la route de l'histoire. Exemples vus en jeu :
 
@@ -866,7 +907,9 @@ Règles :
 | 14 | `Conrad_5_intro_*`, `Conrad_5_required_*`, `Conrad_5_outro_*` | 3 | 14-1, 14-2, 14-3 |
 | 15 | `Alexander_5_romance_route` seulement si `$ryan_conrad_romanced` | 2 : Ryan + Conrad (avec le choix de romance Alexander), et Ryan / Conrad (fusionnés) | 15-1/2, 15-3 |
 
-Total pour les niveaux 11 à 15 : **12 cases** au lieu de 5 (7 en plus). La saleté confirme : les niveaux 13 et 15 ont la même saleté sur deux routes, mais leurs dialogues changent (sauf 15 entre Ryan et Conrad). Les totaux des sections 5 à 7 restent à recalculer avec ces 7 cases en plus. **[À recalculer]**
+Total pour les niveaux 11 à 15 : **12 cases** au lieu de 5 (7 en plus). La saleté confirme : les niveaux 13 et 15 ont la même saleté sur deux routes, mais leurs dialogues changent (sauf 15 entre Ryan et Conrad). Les totaux de 6.5 comptent ces 7 cases.
+
+**Noms anglais des cases [Décidé, à relire] :** `Conrad 4 (Ryan Route)`, `Conrad 4 (Conrad Route)`, `Conrad 4 (Ryan + Conrad Route)`, et la même forme pour Ryan 5 et Conrad 5. Pour le niveau 15 : `Alexander 5 (Ryan/Conrad Route)` et `Alexander 5 (Ryan + Conrad Route)`.
 
 **Route Conrad, confirmée par le joueur (niveaux 13 à 15) :**
 - Niveau 13 : dialogues `Ryan_5_Required_conrad_romanced` et `Ryan_5_Outro_conrad_romanced`. Pas de scène après le niveau. Toutes les positions acceptées. Visage arrosé : `Sputter` et `ShakeWater` (comme Conrad).
@@ -883,13 +926,13 @@ Total pour les niveaux 11 à 15 : **12 cases** au lieu de 5 (7 en plus). La sale
 
 **Checks par version [Décidé : choix B] :**
 
-1. Chaque version a ses propres checks : propreté, positions, toucher, dialogues, tâches, checks adultes.
+1. Chaque version a ses propres checks : lancé, terminé, dialogues, propreté, finition et support. Les positions et le toucher comptent une fois par run (6.2).
 2. Le système vaut pour **chaque niveau où la route change quelque chose**, pas seulement le niveau 14.
 3. **Fusion des doublons :** si deux versions d'un niveau sont identiques (même fichier de niveau, mêmes dialogues, même saleté), elles forment une seule case. Elle s'ouvre avec l'une ou l'autre des routes concernées.
 4. Un niveau que la route ne change pas garde une seule case, comme avant.
 5. Pour finir tous les checks, il faut jouer chaque route.
 
-**Effet sur les totaux [À recalculer] :** les totaux des sections 5, 6 et 7 comptent encore une seule version par niveau. Ils seront recalculés avec la liste de DnW AP Probe 0.1.12.
+**Effet sur les totaux :** fait, voir 6.5.
 
 Méthode pour trouver les doublons :
 
@@ -1041,17 +1084,33 @@ Archipelago demande une liste de noms fixe par jeu. Les deux versions existent d
 - Le chargeur utilise le `Newtonsoft.Json.dll` du jeu. `Archipelago.MultiClient.Net` en a aussi besoin. Il faut vérifier que les versions vont ensemble. **[À tester]**
 - Le Drag'n Wash ModFramework n'est pas un prérequis **[Décidé]**. Il est fait pour BepInEx. Notre mod lit lui-même les sauvegardes, les drapeaux et les dialogues.
 
-### 12.2 Identifiants des checks [Proposé]
+### 12.2 Identifiants des checks [Décidé]
 
-Les identifiants sont fixes, même pour les checks inutilisés.
+Les identifiants sont fixes, même pour les checks inutilisés. Le code est dans `APWorld/dragnwash/locations.py`.
 
 ```
-propreté = base + niveau × 1000 + zone × 100 + (pourcentage − 1)
+propreté = case × 1000 + zone × 100 + (pourcentage − 1)
 ```
 
-- `niveau` : 1 à 15
 - `zone` : 0 = global, 1 = tête, 3 = ventre, 4 = pattes groupées, 5 = queue, 6 à 9 = chaque patte (2 = ailes, retiré)
-- Les autres checks commencent à `base + 20000`.
+- « Tail Clean » est le palier 100 % de la zone. Il n'a pas d'autre nom.
+
+| `case` | Niveau | | `case` | Niveau |
+|---|---|---|---|---|
+| 1 à 10 | Niveaux 1 à 10 | | 17 | 13-3 |
+| 11 | 11-1 | | 18 | 14-1 |
+| 12 | 11-2 | | 19 | 14-2 |
+| 13 | 11-3 | | 20 | 14-3 |
+| 14 | 12 | | 21 | 15-1/2 |
+| 15 | 13-1 | | 22 | 15-3 |
+| 16 | 13-2 | | 23 à 29 | Libres |
+
+| Plage | Checks |
+|---|---|
+| 1000 à 29999 | Propreté |
+| 30000 + case × 100 | Lancé, terminé, dialogues, finition, support. Tâches à partir de + 50 |
+| 40000 | Checks de la run : musique, portail, caisses, plume, assis, prise, positions `once` |
+| 41000, 42000, 43000 | Ryan, Conrad, Alexander : positions, toucher, cœur, visage, zone intime |
 
 ### 12.3 Mods conseillés
 
@@ -1362,15 +1421,23 @@ Mise à jour : 19 décembre 2026. La plupart des tests de **lecture** sont faits
 
 ### 14.2.1 Idée notée : le téléphone
 
-`InteractablePhone` (`Interactables/Phone`) lance un dialogue (`Ryan_1_PhoneTutorial` au niveau 1). Le jeu a `WalkNWashSceneState.GetPhoneDialog()`. Le joueur note que ce dialogue arrive tard si on ne parle pas à Ryan. Piste : un check « Answer the phone » par niveau, ou le téléphone comme objet bloquable. **[À décider]**
+`InteractablePhone` (`Interactables/Phone`) lance un dialogue (`Ryan_1_PhoneTutorial` au niveau 1). Le jeu a `WalkNWashSceneState.GetPhoneDialog()`. Le joueur note que ce dialogue arrive tard si on ne parle pas à Ryan. Piste : un check « Answer the phone » par niveau, ou le téléphone comme objet bloquable. **[Décidé]** : pas dans la première version.
 
 ### 14.3 Choix faits (19 décembre 2026)
 
 - Reprise d'un niveau quitté : **B**, recommencer à 0 (première version simple). Le test « enregistrer et recharger la saleté » n'est plus utile pour l'instant.
 - Check « Make Alexander Sit » : **oui** (+1 location).
 - Check « Face Sprayed » : **oui** (+3 locations).
-- Check « Touch the Outlet » : proposé par le joueur (+1 location, sans objet requis).
-- Reste à faire : recalculer les totaux avec les 7 cases de route en plus (8.3) et ces 4 locations.
+- Check « Touch the Outlet » : proposé par le joueur.
+
+**Choix du 29 décembre 2026 :**
+
+- Dialogue du milieu et paliers bas : la logique demande toutes les zones sales (7.2).
+- Prise : 3 checks, sur n'importe quelle prise. La seconde prise viendra plus tard (6.2).
+- Téléphone : pas dans la première version.
+- Route Alexander : son item ouvre aussi les cases Ryan + Conrad. La fin Alexander demande cet item.
+- Totaux : recalculés (6.5).
+- Les tests à faire sont dans `docs/DragNWash-tests-APWorld.md`.
 
 ### 14.4 Facultatifs
 
@@ -1556,6 +1623,8 @@ Ces noms sont déjà neutres. Ils sont identiques avec et sans censure.
 | Outils | Gate Control | Bouton du portail |
 | Outils | Jukebox | Jukebox |
 | Outils | Faucet | Robinet |
+| Objets | Phoenix Feather | Plume de phénix |
+| Pique-nique | Picnic Egg, Picnic Ham, Picnic Grapes, Picnic Melon | Œuf, jambon, raisin, melon du pique-nique |
 | Améliorations, `shared` | Progressive Sponge Size | Éponge plus large |
 | Améliorations, `per_sponge` | Progressive Sponge Size (Ryan) | Éponge plus large (Ryan) |
 | Améliorations, `shared` | Progressive Soap Duration | Savon qui dure |
@@ -1573,7 +1642,7 @@ Ces noms sont déjà neutres. Ils sont identiques avec et sans censure.
 | Pièges | Teleport Trap | Téléportation |
 | Pièges | Weather Trap | Météo |
 
-Il y a 117 noms d'items au total, avec toutes les variantes. Une partie en utilise seulement quelques-uns.
+Il y a 119 noms d'items au total, avec toutes les variantes. Une partie en utilise seulement quelques-uns.
 
 ### 16.3 Checks avec deux versions
 
@@ -1621,7 +1690,6 @@ Il y a 117 noms d'items au total, avec toutes les variantes. Une partie en utili
 | Ryan 4 - Ham Given | Ryan 4 - Jambon donné |
 | Ryan 4 - Grapes Given | Ryan 4 - Raisin donné |
 | Ryan 4 - Melon Given | Ryan 4 - Melon donné |
-| Picnic Egg, Picnic Melon, Picnic Grapes, Picnic Ham (items, option `picnic_items`) | Œuf, melon, raisin, jambon du pique-nique |
 | Front Left Paw Raised (et les 3 autres pattes) | Patte avant gauche levée |
 | Tail Raised | Queue levée |
 | Rolled on Back | Sur le dos |
@@ -1631,6 +1699,13 @@ Il y a 117 noms d'items au total, avec toutes les variantes. Une partie en utili
 | Ryan - Heart Animation | Ryan - Animation de cœur |
 | Music Changed | Musique changée |
 | Gate Button Pressed | Bouton du portail appuyé |
+| Make Alexander Sit | Faire asseoir Alexander |
+| Ryan - Face Sprayed | Ryan - Visage arrosé |
+| Touch the Outlet (Hand) | Toucher la prise (main) |
+| Touch the Outlet (Dry Sponge) | Toucher la prise (éponge sèche) |
+| Touch the Outlet (Wet Sponge) | Toucher la prise (éponge mouillée) |
+| Store the Phoenix Feather | Ranger la plume de phénix |
+| Conrad 4 (Ryan Route) - Completed, etc. | Conrad 4 (route Ryan) - Terminé, etc. |
 
 ---
 

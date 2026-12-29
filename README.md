@@ -14,13 +14,14 @@ Licence prévue : MIT. Code source public. Projet fait avec l'aide d'une IA (voi
 | `docs/archive/` | Ancienne copie du document de conception (17 décembre 2026) |
 | `Plugin/DnWAPProbe/` | Mod de test « DnW AP Probe » 0.2.12 pour le DnW Mod Loader (source C#, stub, script de build, paquet zip) |
 | `Plugin/reference/` | Liste des classes du jeu (version 11/4/2026_317a98f0) |
-| `APWorld/` | APWorld Archipelago (à écrire) |
+| `docs/DragNWash-tests-APWorld.md` | Tests à faire pour l'APWorld, en jeu et côté Archipelago |
+| `APWorld/dragnwash/` | APWorld Archipelago 0.1.0 (Python) |
 
 ## État (29 décembre 2026)
 
-- Design : presque complet. Reste : recalculer les totaux de checks et d'items (section 6.5), et quelques points [À décider].
+- Design : presque complet. Les totaux de la section 6.5 sont à jour. Reste : les points [À tester].
 - Mod de test : lecture du jeu, blocage et masquage des outils, zones bloquées, menu des niveaux (F1), censure. Tout est confirmé en jeu.
-- APWorld : pas commencé.
+- APWorld : version 0.1.0 écrite pour Archipelago 0.6.8. La génération marche. Reste : le test des zones sales (A1) et de l'introduction (A2).
 - Mod client final (connexion Archipelago dans le jeu) : pas commencé.
 
 ## Légende du document de conception
