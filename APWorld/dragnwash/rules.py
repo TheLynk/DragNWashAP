@@ -82,11 +82,10 @@ def full_mount(world: DragNWashWorld, dragon: str) -> Rule:
 
 
 def intro(world: DragNWashWorld, case: LevelCase) -> Rule:
-    # Gate Control stays here until test A2 says if the intro starts before the gate opens.
-    rule: Rule = Has(i.GATE)
+    # The dragon talks at the window, before the gate opens. So the intro needs no item.
     if case.level == MOUNT_LEVEL:
-        rule = rule & full_mount(world, case.dragon)  # Conrad comes only after the mount is ready
-    return rule
+        return full_mount(world, case.dragon)  # Conrad comes only after the mount is ready
+    return True_()
 
 
 def food(world: DragNWashWorld, name: str) -> Rule:
@@ -103,7 +102,7 @@ def half_wash(world: DragNWashWorld, case: LevelCase) -> Rule:
 
 def completed(world: DragNWashWorld, case: LevelCase) -> Rule:
     if case.level == MOUNT_LEVEL:
-        return intro(world, case) & trust(world, case.dragon, 3)
+        return Has(i.GATE) & full_mount(world, case.dragon) & trust(world, case.dragon, 3)
     if case.level == PICNIC_LEVEL:
         return And(*(food(world, name) for name in loc.FOOD_CHECKS))
     return half_wash(world, case) & Has(i.WATER_GUN) & ladder(world, case.dragon)

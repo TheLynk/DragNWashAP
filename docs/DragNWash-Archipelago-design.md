@@ -3,7 +3,7 @@
 Version du document : 29 décembre 2026
 Version du jeu testée : 2026.11.13
 Version du DnW Mod Loader testée : 11/04/2026 (317a98f0)
-Phase : APWorld 0.1.0 écrit (`APWorld/dragnwash`, Archipelago 0.6.8). Le mod client n'est pas commencé.
+Phase : APWorld 0.1.1 écrit (`APWorld/dragnwash`, Archipelago 0.6.8). Le mod client n'est pas commencé.
 
 Légende :
 
@@ -540,7 +540,7 @@ Règles :
 4. Si le niveau se termine avant 100 %, le mod envoie les paliers restants **[Décidé]**. Exemple : le niveau finit à 95 %, donc le joueur reçoit aussi les checks jusqu'à 100 %.
    - Cela vaut pour toutes les zones déjà débloquées.
    - Une zone encore bloquée ne donne rien. Le joueur la fera en rejouant le niveau. **[Proposé]**
-5. Seules les zones sales du niveau deviennent des checks. Une zone avec moins de 50 texels sales ne donne pas de check. La logique la demande quand même pour finir le niveau. **[Décidé, à confirmer en jeu]**
+5. Seules les zones sales du niveau deviennent des checks. Une zone avec moins de 1 % de la saleté du niveau ne donne pas de check. La logique la demande quand même pour finir le niveau. **[Proposé, remplace la règle des 50 texels]** Raison : le niveau 3 a 114 texels sales en tout. La règle des 50 texels lui enlève tous ses checks de zone.
 6. **Barre utilisée [Proposé] :** la barre « PROPRE » à l'écran (`ProgressBarClean` dans le jeu), pas `GetCleanPercentage()`. Raison : au niveau de Conrad 2, `GetCleanPercentage()` compte aussi les bandages. Chaque bandage ajoute 5 %, donc 25 % pour les 5. Ensuite, le lavage compte pour les 75 % restants. Les tâches ont déjà leurs propres checks.
 7. Vu avec DnW AP Probe : pendant le rinçage, la barre saute d'environ 86 % à 100 % en une fois. Les derniers paliers partent donc ensemble. C'est normal, la règle 2 le prévoit.
 8. Le mod compte encore des taches après ce saut, par exemple dans la bouche. Une zone compte donc comme propre à 100 % quand la barre du jeu atteint 100 %. **[Proposé]**
@@ -556,20 +556,28 @@ Total en mode `global`, avec `pose_checks: once` et `dialogue_checks: steps`. Aj
 | 25 % | 4 | 282 | 241 |
 | 50 % | 2 | 242 | 201 |
 
-Zones qui donnent des checks (`data.py`) :
+Zones qui donnent des checks (`data.py`). Test A1 du 29 décembre 2026, sonde 0.2.12 :
 
-| Case | Zones | Source |
+| Case | Zones avec un check | Zones presque propres, sans check |
 |---|---|---|
-| 1, 2, 3, 9, 11-3 | Toutes, en attendant le test A1 | **[À tester]** |
-| 4, 5, 15-1/2, 15-3 | Toutes | Mesuré |
-| 6 | Tête, ventre, pattes arrière | Mesuré |
-| 7, 11-1, 11-2 | Tête, pattes avant | Mesuré |
-| 12 | Tête, ventre, patte avant gauche | Mesuré |
-| 13-1, 13-2, 13-3 | Tête, pattes avant (ventre : 9 texels, sans check) | Mesuré |
-| 14-1, 14-2 | Tête, queue, 4 pattes | Mesuré |
-| 14-3 | Tête, ventre (saleté intime), patte avant gauche (queue : 1 texel, patte avant droite : 10, sans check) | Mesuré |
+| 1 | Queue 329, pattes avant 1809 / 1871, pattes arrière 3035 / 3170 | Tête 5, ventre 2 |
+| 2 | Tête 333, queue 334, pattes avant 130 / 161, patte arrière gauche 151 | |
+| 3 | Tête 7, ventre 29, queue 37, pattes avant 13 / 11, patte arrière gauche 17 | |
+| 4, 5 | Toutes | |
+| 6 | Tête, ventre, pattes arrière | |
+| 7 | Tête, pattes avant | |
+| 9 | Tête 321, ventre 24, pattes avant 25 / 75, pattes arrière 92 / 92 | |
+| 11-1, 11-2, 11-3 | Tête 1858, pattes avant 691 / 856 | Pattes arrière 1 / 1 |
+| 12 | Tête 432, ventre 90, patte avant gauche 94 | |
+| 13-1, 13-2, 13-3 | Tête 887, pattes avant 1738 / 1785 | Ventre 9 |
+| 14-1, 14-2 | Tête 893, queue 106, 4 pattes (213 à 225) | |
+| 14-3 | Tête 860, ventre 1614, patte avant gauche 67 | Queue 1, patte avant droite 10 |
+| 15-1/2, 15-3 | Toutes | |
 
-Total des zones : **63** avec `paw_unlock: grouped`, **103** avec `split`. Le test A1 peut faire baisser ces nombres.
+Les nombres sont les texels sales au début du niveau. Le ventre contient la saleté intime (règle 9).
+
+- Le niveau 11 a la même saleté sur les 3 routes. Le niveau 12 aussi : sa fusion en une case est confirmée.
+- Total des zones : **57** avec `paw_unlock: grouped`, **93** avec `split`.
 
 ### 6.4 Checks adultes (`adult_content: true`)
 
@@ -653,13 +661,13 @@ Règle de comptage **[Décidé]** : une version de route a ses propres checks «
 
 | Autres totaux | `true` | `false` |
 |---|---|---|
-| Options par défaut | 265 | 224 |
+| Options par défaut | 259 | 218 |
 | Maximum `global`, limite de l'hôte à 5 % | 630 | 577 |
-| Maximum `zones_percent` à 1 % | 10530 | 10477 |
-| Maximum `zones_percent`, limite de l'hôte à 5 % | 2290 | 2237 |
+| Maximum `zones_percent` à 1 % | 9530 | 9477 |
+| Maximum `zones_percent`, limite de l'hôte à 5 % | 2090 | 2037 |
 
 - Minimum : `dialogue_checks: simple`, `pose_checks: once`, `clean_checks: global`, `clean_percent_step: 100`.
-- Les totaux avec des zones utilisent la table de 6.3. Le test A1 peut les faire baisser.
+- Les totaux avec des zones utilisent la table de 6.3 (test A1 fait).
 
 **Items**
 
@@ -708,7 +716,7 @@ Sans le niveau 8, Conrad a 4 cases : 1, 2, 4 et 5. Le troisième « Conrad progr
 | Check | Condition, en plus de l'accès au niveau |
 |---|---|
 | Niveau lancé | Aucune |
-| Introduction finie | Bouton du portail, jusqu'au test A2 **[À tester]**. Niveau 8 : en plus, support, et gaine si `split`, car Conrad arrive après le montage |
+| Introduction finie | Aucune. Le joueur parle au dragon à la fenêtre (`InteractableDragonWindow`), avant d'ouvrir le portail (confirmé aux niveaux 1, 2, 3, 9, 11 et 12). Niveau 8 : support, et gaine si `split`, car Conrad arrive après le montage |
 | Dialogue du milieu fini, questions du niveau 9 | Bouton du portail + éponge + seau + **toutes les zones sales du niveau** **[Décidé, 29 décembre 2026]** |
 | Dialogue de fin fini | Même condition que « Niveau terminé » |
 | Position du dragon | Aucune, si le niveau la permet |
@@ -795,22 +803,22 @@ Checks accessibles au départ, avec `start_with_nothing: false` et `pose_checks:
 
 Au premier niveau, Conrad refuse de baisser la tête, et Alexander refuse de se mettre sur le dos (vérifié en jeu). Ryan fait les 7 positions.
 
-Avec `start_with_nothing: true`, il reste **2** checks : le premier niveau lancé, et la prise avec la main. L'introduction fera **3** si elle part avant l'ouverture du portail (test A2).
+Avec `start_with_nothing: true`, il reste **3** checks : le premier niveau lancé, l'introduction, et la prise avec la main.
 
 ### 7.4 Départ avec `start_with_nothing: true`
 
 **[Décidé] : choix A, aucune sécurité pour l'instant.** Si les générations en solo échouent trop souvent pendant les tests, on passe au choix B.
 
-**Mesure (APWorld 0.1.0) :**
+**Mesure (APWorld 0.1.1) :**
 
 | Partie | Échecs |
 |---|---|
-| Solo, `true`, autres options par défaut | 4 sur 300 |
-| Solo, `true`, autres options au hasard | 10 sur 300 |
+| Solo, `true`, autres options par défaut | 0 sur 300 |
+| Solo, `true`, autres options au hasard | 0 sur 300 |
 | 3 joueurs Drag'n Wash, `true` | 0 sur 100 |
 | `false`, solo et 3 joueurs | 0 sur 1100 |
 
-Avec 2 ou 3 checks au départ, Archipelago peut échouer à placer les items. Choix possibles :
+Avec 3 checks au départ, Archipelago peut échouer à placer les items. Choix possibles :
 
 | Choix | Effet |
 |---|---|

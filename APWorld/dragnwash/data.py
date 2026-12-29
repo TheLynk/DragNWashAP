@@ -82,9 +82,9 @@ class LevelCase:
     number: int  # 1 to 5, for this dragon
     routes: tuple[str, ...] = ()  # one of these items is needed, empty = no route needed
     suffix: str = ""
-    # Zones that give clean checks (at least 50 dirty texels at the start of the level).
+    # Zones that give clean checks (at least 1% of the dirt of the level).
     zones: frozenset[str] = frozenset()
-    # Zones with fewer than 50 dirty texels. No check, but the logic still asks for them.
+    # Zones with less than 1% of the dirt. No check, but the logic still asks for them.
     minor_zones: frozenset[str] = frozenset()
     finish: bool = False  # adult: "Special Finish" is possible
     mount: bool = False  # adult: the mount is accepted
@@ -111,32 +111,29 @@ def _zones(*zones: str) -> frozenset[str]:
     return frozenset(zones)
 
 
-# NOT MEASURED YET: levels 1, 2, 3, 9 and 11 (Ryan + Conrad). Test A1 in docs/DragNWash-tests-APWorld.md.
-# Until then, every zone counts as dirty. The logic is then too strict, never too loose.
-UNKNOWN = ALL_ZONES
-
 RYAN_ROUTE = "Ryan Route"
 CONRAD_ROUTE = "Conrad Route"
 BOTH_ROUTE = "Ryan + Conrad Route"
 
 ZONES_11 = _zones(HEAD, *FRONT_PAWS)
+MINOR_11 = _zones(*BACK_PAWS)
 ZONES_13 = _zones(HEAD, *FRONT_PAWS)
 ZONES_14 = _zones(HEAD, TAIL, *SINGLE_PAWS)
 
 CASES: tuple[LevelCase, ...] = (
-    LevelCase(1, 1, RYAN, 1, zones=UNKNOWN),
-    LevelCase(2, 2, CONRAD, 1, zones=UNKNOWN, finish=True),
-    LevelCase(3, 3, ALEXANDER, 1, zones=UNKNOWN),
+    LevelCase(1, 1, RYAN, 1, zones=_zones(TAIL, *SINGLE_PAWS), minor_zones=_zones(HEAD, BELLY)),
+    LevelCase(2, 2, CONRAD, 1, zones=_zones(HEAD, TAIL, *FRONT_PAWS, BACK_LEFT), finish=True),
+    LevelCase(3, 3, ALEXANDER, 1, zones=_zones(HEAD, BELLY, TAIL, *FRONT_PAWS, BACK_LEFT)),
     LevelCase(4, 4, RYAN, 2, zones=ALL_ZONES),
     LevelCase(5, 5, CONRAD, 2, zones=ALL_ZONES, adult_touch=False),
     LevelCase(6, 6, ALEXANDER, 2, zones=_zones(HEAD, BELLY, *BACK_PAWS)),
     LevelCase(7, 7, RYAN, 3, zones=_zones(HEAD, *FRONT_PAWS)),
     LevelCase(8, 8, CONRAD, 3, finish=True, mount=True),
-    LevelCase(9, 9, ALEXANDER, 3, zones=UNKNOWN, finish=True),
+    LevelCase(9, 9, ALEXANDER, 3, zones=_zones(HEAD, BELLY, *SINGLE_PAWS), finish=True),
     LevelCase(10, 10, RYAN, 4, finish=True, mount=True),
-    LevelCase(11, 11, CONRAD, 4, (ROUTE_RYAN,), RYAN_ROUTE, ZONES_11, finish=True, mount=True),
-    LevelCase(12, 11, CONRAD, 4, (ROUTE_CONRAD,), CONRAD_ROUTE, ZONES_11, finish=True, mount=True),
-    LevelCase(13, 11, CONRAD, 4, OPENS_BOTH, BOTH_ROUTE, UNKNOWN, finish=True, mount=True),
+    LevelCase(11, 11, CONRAD, 4, (ROUTE_RYAN,), RYAN_ROUTE, ZONES_11, MINOR_11, finish=True, mount=True),
+    LevelCase(12, 11, CONRAD, 4, (ROUTE_CONRAD,), CONRAD_ROUTE, ZONES_11, MINOR_11, finish=True, mount=True),
+    LevelCase(13, 11, CONRAD, 4, OPENS_BOTH, BOTH_ROUTE, ZONES_11, MINOR_11, finish=True, mount=True),
     LevelCase(14, 12, ALEXANDER, 4, ROUTES, zones=_zones(HEAD, BELLY, FRONT_LEFT), finish=True, mount=True),
     LevelCase(15, 13, RYAN, 5, (ROUTE_RYAN,), RYAN_ROUTE, ZONES_13, _zones(BELLY), finish=True, mount=True),
     LevelCase(16, 13, RYAN, 5, (ROUTE_CONRAD,), CONRAD_ROUTE, ZONES_13, _zones(BELLY), finish=True, mount=True),

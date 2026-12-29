@@ -5,7 +5,7 @@ Mise à jour : 29 décembre 2026
 | Partie | Quand | Outil |
 |---|---|---|
 | A. Tests en jeu | Maintenant | DnW AP Probe 0.2.12 |
-| B. Tests Archipelago | Maintenant | Archipelago 0.6.8, APWorld 0.1.0 |
+| B. Tests Archipelago | Maintenant | Archipelago 0.6.8, APWorld 0.1.1 |
 | C. Tests en jeu avec Archipelago | Après la livraison du mod client | Mod client |
 
 Règles :
@@ -19,9 +19,11 @@ Règles :
 
 ## A. Tests en jeu, maintenant
 
-Priorité : A1 et A2 d'abord. L'APWorld a besoin de leurs résultats.
+A1 et A2 sont faits (29 décembre 2026). Suite : A3 à A7.
 
-### A1. Zones sales
+### A1. Zones sales — fait
+
+**Résultat :** les 6 niveaux sont mesurés. Voir la section 6.3 du document de conception.
 
 1. Lance une partie. Entre dans un niveau.
 2. Appuie sur F1. Choisis le niveau. Appuie sur « Charger ».
@@ -31,16 +33,18 @@ Priorité : A1 et A2 d'abord. L'APWorld a besoin de leurs résultats.
 
 | Niveau | Route dans F1 | Fait |
 |---|---|---|
-| 1 | Aucune romance | [ ] |
-| 2 | Aucune romance | [ ] |
-| 3 | Aucune romance | [ ] |
-| 9 | Aucune romance | [ ] |
-| 11 | Ryan + Conrad | [ ] |
-| 12 | Ryan + Conrad | [ ] |
+| 1 | Aucune romance | [x] |
+| 2 | Aucune romance | [x] |
+| 3 | Aucune romance | [x] |
+| 9 | Aucune romance | [x] |
+| 11 | Ryan + Conrad | [x] |
+| 12 | Ryan + Conrad | [x] |
 
 **Envoie :** `probe-log.txt`.
 
-### A2. Introduction et portail
+### A2. Introduction et portail — fait
+
+**Résultat :** le log de A1 donne la réponse. L'introduction commence et finit avant l'appui sur le bouton du portail, aux 6 niveaux testés.
 
 1. Appuie sur F1. Charge le niveau 1.
 2. N'appuie pas sur le bouton du portail. Attends 1 minute.
@@ -53,7 +57,7 @@ Priorité : A1 et A2 d'abord. L'APWorld a besoin de leurs résultats.
 
 ### A3. Actions possibles aux premiers niveaux
 
-Fais ce test en même temps que A1, après F9.
+Charge chaque niveau avec F1, puis fais entrer le dragon.
 
 | Action | Niveau 1 | Niveau 2 | Niveau 3 |
 |---|---|---|---|
@@ -128,7 +132,7 @@ Ces tests ne demandent pas le jeu. Le client du jeu n'existe pas encore. Avant c
 2. Clique sur « Generate ».
 3. Ouvre le `.zip` du dossier `output`.
 4. Lis le fichier `Spoiler`. Vérifie les noms des items et des checks.
-5. Vérifie la ligne « Location Count ». Le nombre attendu est 224.
+5. Vérifie la ligne « Location Count ». Le nombre attendu est 218.
 
 **Envoie :** le fichier `Spoiler`. En cas d'erreur, envoie le dernier fichier du dossier `logs`.
 
@@ -145,7 +149,7 @@ Fais une génération par ligne. Change seulement les options de la ligne.
 | 5 | `level_unlock: individual` | Items « Level Unlock: ... » | ____ |
 | 6 | Toutes les options sur `per_dragon`, `split` et `individual` | La génération réussit | ____ |
 | 7 | `clean_checks: global`, `clean_percent_step: 100`, `dialogue_checks: simple` | La génération réussit avec le minimum de checks | ____ |
-| 8 | `start_with_nothing: true`, 10 essais | Nombre d'échecs sur 10. Attendu : 0 ou 1 | ____ |
+| 8 | `start_with_nothing: true`, 10 essais | Nombre d'échecs sur 10. Attendu : 0 | ____ |
 | 9 | `trap_percentage: 100` | Le remplissage devient des pièges | ____ |
 | 10 | Chaque `goal`, un par un | La génération réussit | ____ |
 

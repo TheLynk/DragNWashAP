@@ -6,15 +6,15 @@ class TestStart(DragNWashTestBase):
         for name in ("Ryan 1 - Started", "Ryan 1 - Intro Dialogue", "Ryan - Head Touched", "Rolled on Back",
                      "Ryan - Face Sprayed", "Touch the Outlet (Wet Sponge)"):
             self.assertTrue(self.can_reach_location(name), name)
-        for name in ("Ryan 1 - Head Clean", "Ryan 1 - Completed", "Ryan 2 - Started", "Conrad 1 - Started",
+        for name in ("Ryan 1 - Tail Clean", "Ryan 1 - Completed", "Ryan 2 - Started", "Conrad 1 - Started",
                      "First Crate Opened", "Make Alexander Sit"):
             self.assertFalse(self.can_reach_location(name), name)
 
     def test_wash(self) -> None:
-        self.collect_by_name("Wash Zone: Head")
-        self.assertTrue(self.can_reach_location("Ryan 1 - Head Clean"))
+        self.collect_by_name("Wash Zone: Tail")
+        self.assertTrue(self.can_reach_location("Ryan 1 - Tail Clean"))
         self.assertFalse(self.can_reach_location("Ryan 1 - Middle Dialogue"))
-        self.collect_by_name(["Wash Zone: Belly", "Wash Zone: Tail", "Wash Zone: Paws"])
+        self.collect_by_name(["Wash Zone: Belly", "Wash Zone: Head", "Wash Zone: Paws"])
         self.assertTrue(self.can_reach_location("Ryan 1 - Middle Dialogue"))
         self.assertTrue(self.can_reach_location("Ryan 1 - Completed"))
 
@@ -50,13 +50,13 @@ class TestNothing(DragNWashTestBase):
 
     def test_start(self) -> None:
         reachable = {location.name for location in self.multiworld.get_reachable_locations(self.multiworld.state, 1)}
-        self.assertEqual(reachable, {"Ryan 1 - Started", "Touch the Outlet (Hand)"})
+        self.assertEqual(reachable, {"Ryan 1 - Started", "Ryan 1 - Intro Dialogue", "Touch the Outlet (Hand)"})
 
     def test_water_source(self) -> None:
-        self.collect_by_name(["Sponge", "Bucket", "Gate Control", "Wash Zone: Head"])
-        self.assertFalse(self.can_reach_location("Ryan 1 - Head Clean"))
+        self.collect_by_name(["Sponge", "Bucket", "Gate Control", "Wash Zone: Tail"])
+        self.assertFalse(self.can_reach_location("Ryan 1 - Tail Clean"))
         self.collect_by_name("Faucet")
-        self.assertTrue(self.can_reach_location("Ryan 1 - Head Clean"))
+        self.assertTrue(self.can_reach_location("Ryan 1 - Tail Clean"))
 
 
 class TestMountLevel(DragNWashTestBase):
