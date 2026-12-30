@@ -20,6 +20,7 @@ Assembly-CSharp*.dll
 # --- Logs et sauvegardes de test ---
 *.log
 probe-log*.txt
+archipelago-log*.txt
 *.sav
 
 # --- APWorld (Python) ---

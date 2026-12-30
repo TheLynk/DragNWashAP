@@ -107,15 +107,6 @@ class StartWithNothing(Toggle):
     display_name = "Start With Nothing"
 
 
-class LogicDifficulty(Choice):
-    """easy: the logic expects the Step Ladder to clean more than 80% of Alexander.
-    hard: the logic never expects the Step Ladder."""
-    display_name = "Logic Difficulty"
-    option_easy = 0
-    option_hard = 1
-    default = 0
-
-
 class CleanChecks(Choice):
     """global: checks for the cleanliness of the whole dragon, at each step.
     zones: one check for each dirty zone of each level.
@@ -231,7 +222,6 @@ class DragNWashOptions(PerGameCommonOptions):
     sponge_unlock: SpongeUnlock
     sponge_upgrades: SpongeUpgrades
     start_with_nothing: StartWithNothing
-    logic_difficulty: LogicDifficulty
     clean_checks: CleanChecks
     clean_percent_step: CleanPercentStep
     dialogue_checks: DialogueChecks
@@ -251,7 +241,7 @@ class DragNWashOptions(PerGameCommonOptions):
 # Sent to the game in slot_data.
 SLOT_DATA_OPTIONS = (
     "goal", "levels_required", "specific_route", "starting_dragon", "level_unlock", "zone_unlock", "paw_unlock",
-    "sponge_unlock", "sponge_upgrades", "start_with_nothing", "logic_difficulty", "clean_checks",
+    "sponge_unlock", "sponge_upgrades", "start_with_nothing", "clean_checks",
     "clean_percent_step", "dialogue_checks", "pose_checks", "wound_checks", "picnic_items", "adult_content",
     "adult_unlock", "mount_unlock", "intimate_checks", "censored_names", "death_link",
 )
@@ -261,7 +251,6 @@ option_groups = [
     OptionGroup("Start", [StartingDragon, StartWithNothing]),
     OptionGroup("Unlocks", [LevelUnlock, ZoneUnlock, PawUnlock, SpongeUnlock, SpongeUpgrades, PicnicItems]),
     OptionGroup("Checks", [CleanChecks, CleanPercentStep, DialogueChecks, PoseChecks, WoundChecks]),
-    OptionGroup("Logic", [LogicDifficulty]),
     OptionGroup("Adult Content", [AdultContent, AdultUnlock, MountUnlock, IntimateChecks, CensoredNames]),
     OptionGroup("Traps and Death Link", [TrapPercentage, DragNWashDeathLink]),
 ]

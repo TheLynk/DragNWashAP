@@ -150,6 +150,44 @@ CASES: tuple[LevelCase, ...] = (
 )
 CASES_BY_ID = {case.id: case for case in CASES}
 
+# Dirt of each zone at the start of the level, in measured texels, in the order of BODY_PARTS.
+# Level 6 is not measured yet.
+_DIRT_11 = (1858, 0, 691, 856, 1, 1, 0)
+_DIRT_13 = (887, 9, 1738, 1785, 0, 0, 0)
+_DIRT_14 = (893, 0, 225, 223, 214, 213, 106)
+_DIRT_15 = (328, 962, 105, 188, 296, 417, 1293)
+DIRT: dict[int, tuple[int, ...]] = {
+    1: (5, 2, 1809, 1871, 3035, 3170, 329),
+    2: (333, 0, 130, 161, 151, 0, 334),
+    3: (7, 29, 13, 11, 17, 0, 37),
+    4: (203, 541, 61, 62, 97, 94, 81),
+    5: (2459, 215, 396, 327, 466, 273, 1583),
+    6: (2, 1404, 0, 0, 54, 77, 0),
+    7: (644, 0, 375, 348, 0, 0, 0),
+    9: (321, 24, 25, 75, 92, 92, 0),
+    11: _DIRT_11, 12: _DIRT_11, 13: _DIRT_11,
+    14: (432, 90, 94, 0, 0, 0, 0),
+    15: _DIRT_13, 16: _DIRT_13, 17: _DIRT_13,
+    18: _DIRT_14, 19: _DIRT_14,
+    20: (860, 1614, 67, 10, 0, 0, 1),
+    21: _DIRT_15, 22: _DIRT_15,
+}
+# The middle dialogue opens when the game shows 50% clean. The player cannot clean a zone perfectly,
+# and the bar of the game is a little behind the measured dirt, so the logic asks for more.
+MIDDLE_DIRT_PERCENT = 65
+
+NO_VISIBLE_DIRT: dict[int, frozenset[str]] = {
+    # The game has some dirt here, but the player sees none. The zones stay in the logic, with no clean check.
+    6: _zones(HEAD, *BACK_PAWS),
+}
+
+# The game removes the last dirt itself while the player rinses. These zones give checks, but a player finished
+# the level without them, or they hold less than 1% of the dirt. Key: case ID.
+NOT_NEEDED_TO_FINISH: dict[int, frozenset[str]] = {
+    3: _zones(BELLY),
+    6: _zones(HEAD),  # 0.1% of the dirt of the level
+}
+
 STICK_LEVEL = 2
 WOUND_LEVEL = 5
 BOOT_LEVEL = 6

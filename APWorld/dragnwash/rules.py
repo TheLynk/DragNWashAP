@@ -2,20 +2,20 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from itertools import combinations
 from typing import TYPE_CHECKING
 
 from rule_builder.rules import And, CanReachLocation, CanReachRegion, Has, HasAll, HasAny, Or, Rule, True_
 
 from . import items as i
 from . import locations as loc
-from .data import (ALEXANDER, BODY_PARTS, BOOT_LEVEL, CASES_BY_ID, DRAGONS, ENDINGS, MOUNT_LEVEL, PICNIC_LEVEL, POSES,
-                   QUESTION_LEVEL, STICK_LEVEL, WOUND_LEVEL, LevelCase, dragon_poses)
+from .data import (ALEXANDER, BODY_PARTS, BOOT_LEVEL, CASES_BY_ID, DIRT, DRAGONS, ENDINGS, MIDDLE_DIRT_PERCENT,
+                   MOUNT_LEVEL, NOT_NEEDED_TO_FINISH, PICNIC_LEVEL, POSES, QUESTION_LEVEL, STICK_LEVEL, WOUND_LEVEL, LevelCase, dragon_poses)
 
 if TYPE_CHECKING:
     from .world import DragNWashWorld
 
 LEVEL_COMPLETED = "Level Completed"
-LADDER_PERCENT = 80
 
 
 def any_of(rules: Iterable[Rule]) -> Rule:
@@ -49,12 +49,6 @@ def water_source() -> Rule:
 def soap(world: DragNWashWorld, dragon: str) -> Rule:
     """The sponge only works when it is wet, so it needs the bucket and a source of water."""
     return HasAll(i.sponge_item(world, dragon), i.BUCKET) & water_source()
-
-
-def ladder(world: DragNWashWorld, dragon: str) -> Rule:
-    if dragon == ALEXANDER and world.options.logic_difficulty == "easy":
-        return Has(i.LADDER)
-    return True_()
 
 
 def task_tool(case: LevelCase) -> Rule:
@@ -96,8 +90,21 @@ def food(world: DragNWashWorld, name: str) -> Rule:
 
 
 def half_wash(world: DragNWashWorld, case: LevelCase) -> Rule:
-    """The middle dialogue opens at 50%. The logic asks for every dirty zone."""
-    return wash(world, case, case.needed_zones)
+    """The middle dialogue opens at 50%. Any zones that hold enough of the dirt are fine (section 7.2)."""
+    if case.id not in DIRT:
+        return wash(world, case, case.needed_zones)
+    dirt: dict[str, int] = {}  # zone item -> dirt that it opens
+    for zone, amount in zip(BODY_PARTS, DIRT[case.id]):
+        if amount:
+            item = i.zone_items(world, frozenset((zone,)), case.dragon)[0]
+            dirt[item] = dirt.get(item, 0) + amount
+    enough: list[frozenset[str]] = []  # the smallest sets only
+    for size in range(1, len(dirt) + 1):
+        for names in map(frozenset, combinations(dirt, size)):
+            if (100 * sum(dirt[name] for name in names) >= MIDDLE_DIRT_PERCENT * sum(dirt.values())
+                    and not any(smaller <= names for smaller in enough)):
+                enough.append(names)
+    return wash(world, case, frozenset()) & any_of(HasAll(*sorted(names)) for names in enough)
 
 
 def completed(world: DragNWashWorld, case: LevelCase) -> Rule:
@@ -105,7 +112,9 @@ def completed(world: DragNWashWorld, case: LevelCase) -> Rule:
         return Has(i.GATE) & full_mount(world, case.dragon) & trust(world, case.dragon, 3)
     if case.level == PICNIC_LEVEL:
         return And(*(food(world, name) for name in loc.FOOD_CHECKS))
-    return half_wash(world, case) & Has(i.WATER_GUN) & ladder(world, case.dragon)
+    # The game removes the last dirt itself while the player rinses, so the minor zones are not needed.
+    zones = case.zones - NOT_NEEDED_TO_FINISH.get(case.id, frozenset())
+    return wash(world, case, zones) & Has(i.WATER_GUN)
 
 
 # ---------------------------------------------------------------- locations
@@ -152,17 +161,14 @@ def _create_case(world: DragNWashWorld, case: LevelCase) -> None:
         if name != loc.of(case, loc.STARTED):  # the only check that needs nothing more
             world.set_rule(location, rules[name])
 
-    for name, zone, percent in loc.clean_locations(world, case):
+    for name, zone, _ in loc.clean_locations(world, case):
         if zone is None:
             zones = case.needed_zones
         elif zone in BODY_PARTS:
             zones = frozenset((zone,))
         else:  # grouped paws
             zones = case.zones.intersection(loc.SINGLE_PAWS)
-        rule = wash(world, case, zones)
-        if percent > LADDER_PERCENT:
-            rule = rule & ladder(world, case.dragon)
-        world.set_rule(loc.create_location(world, name, case.name), rule)
+        world.set_rule(loc.create_location(world, name, case.name), wash(world, case, zones))
 
 
 def _create_dragon(world: DragNWashWorld, dragon: str) -> None:

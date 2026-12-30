@@ -49,6 +49,22 @@ class TestMaximumAdult(CountTests, DragNWashTestBase):
     item_count = 106
 
 
+class TestRetiredCleanChecks(DragNWashTestBase):
+    """Alexander 2 has no dirt that the player can see on the head and the paws."""
+    options = {"paw_unlock": "split"}
+
+    def test_names(self) -> None:
+        names = {location.name for location in self.multiworld.get_locations(self.player)}
+        clean = {name for name in names if name.startswith("Alexander 2 - ") and name.endswith("Clean")}
+        self.assertEqual(clean, {"Alexander 2 - Belly Clean"})
+        for name in ("Head Clean", "Paws Clean", "Back Left Paw Clean", "Back Right Paw Clean"):
+            self.assertIn(f"Alexander 2 - {name}", self.world.location_name_to_id)  # for the older games
+
+
+class TestRetiredGroupedPaws(TestRetiredCleanChecks):
+    options = {"paw_unlock": "grouped"}
+
+
 class TestSafe(DragNWashTestBase):
     def test_no_adult_checks(self) -> None:
         names = [location.name for location in self.multiworld.get_locations(self.player)]

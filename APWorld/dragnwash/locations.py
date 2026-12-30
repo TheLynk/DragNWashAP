@@ -5,8 +5,8 @@ from typing import TYPE_CHECKING
 
 from BaseClasses import Location
 
-from .data import (ALEXANDER, BODY_PARTS, BOOT_LEVEL, CASES, DRAGONS, GAME_NAME, MOUNT_LEVEL, OUTLET_ACTIONS, OUTLETS, PAWS,
-                   PICNIC_FOODS, PICNIC_LEVEL, POSES, QUESTION_LEVEL, SINGLE_PAWS, STICK_LEVEL, STICKS,
+from .data import (ALEXANDER, BODY_PARTS, BOOT_LEVEL, CASES, DRAGONS, GAME_NAME, MOUNT_LEVEL, NO_VISIBLE_DIRT, OUTLET_ACTIONS,
+                   OUTLETS, PAWS, PICNIC_FOODS, PICNIC_LEVEL, POSES, QUESTION_LEVEL, SINGLE_PAWS, STICK_LEVEL, STICKS,
                    WOUND_LEVEL, WOUNDS, ZONE_IDS, LevelCase, dragon_poses)
 
 if TYPE_CHECKING:
@@ -65,7 +65,7 @@ def clean_id(case: LevelCase, zone: str | None, percent: int) -> int:
 
 
 def check_zones(case: LevelCase, grouped: bool) -> list[str]:
-    """Zones that give clean checks in this case."""
+    """Zones that have clean checks in the ID table. Some of them are retired, see clean_locations."""
     zones = [part for part in BODY_PARTS if part in case.zones and not (grouped and part in SINGLE_PAWS)]
     if grouped and case.zones.intersection(SINGLE_PAWS):
         zones.append(PAWS)
@@ -203,7 +203,13 @@ def clean_locations(world: DragNWashWorld, case: LevelCase) -> Iterator[tuple[st
         return
     options = world.options
     steps = [100] if options.clean_checks == "zones" else percents(options.clean_percent_step.value)
-    zones = [None] if options.clean_checks == "global" else check_zones(case, options.paw_unlock == "grouped")
+    grouped = options.paw_unlock == "grouped"
+    zones = [None] if options.clean_checks == "global" else check_zones(case, grouped)
+    # Retired in 0.1.9. The names stay in the ID table for the older games.
+    retired = NO_VISIBLE_DIRT.get(case.id, frozenset())
+    if grouped and retired.issuperset(case.zones.intersection(SINGLE_PAWS)):
+        retired |= {PAWS}
+    zones = [zone for zone in zones if zone not in retired]
     for zone in zones:
         for percent in steps:
             yield clean_name(case, zone, percent), zone, percent

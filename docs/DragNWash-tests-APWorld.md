@@ -1,12 +1,12 @@
 # Drag'n Wash : tests pour l'APWorld
 
-Mise à jour : 29 décembre 2026
+Mise à jour : 30 décembre 2026
 
 | Partie | Quand | Outil |
 |---|---|---|
 | A. Tests en jeu | Maintenant | DnW AP Probe 0.2.12 |
 | B. Tests Archipelago | Maintenant | Archipelago 0.6.8, APWorld 0.1.4 |
-| C. Tests en jeu avec Archipelago | Après la livraison du mod client | Mod client |
+| C. Tests en jeu avec Archipelago | Maintenant | Mod client 0.1.10, APWorld 0.1.4 à 0.1.9 |
 
 Règles :
 
@@ -19,7 +19,7 @@ Règles :
 
 ## A. Tests en jeu, maintenant
 
-A1 à A8 sont faits (29 décembre 2026). Suite : partie B.
+A1 à A8 sont faits (29 décembre 2026).
 
 ### A1. Zones sales — fait
 
@@ -147,9 +147,13 @@ L'APWorld a maintenant 9 checks : 3 prises, avec la main, l'éponge sèche et l'
 
 ## B. Tests Archipelago, maintenant
 
+B1 à B6 sont faits (29 décembre 2026). Suite : la partie C, avec le mod client.
+
 Ces tests ne demandent pas le jeu. Le client du jeu n'existe pas encore. Avant chaque livraison, Claude lance aussi les tests automatiques et beaucoup de générations.
 
-### B1. Installation
+### B1. Installation — fait
+
+**Résultat :** le modèle YAML est complet. Il demande bien l'APWorld 0.1.4.
 
 1. Installe Archipelago 0.6.8.
 2. Fais un double-clic sur `dragnwash.apworld`.
@@ -160,36 +164,42 @@ Ces tests ne demandent pas le jeu. Le client du jeu n'existe pas encore. Avant c
 
 **Envoie :** le modèle YAML et tes notes. En cas d'erreur, envoie le dernier fichier du dossier `logs`.
 
-### B2. Génération par défaut
+### B2. Génération par défaut — fait
+
+**Résultat :** la génération réussit. Il y a 224 checks. Tous les noms sont corrects. Le remplissage compte 181 « Bucket Refill ».
 
 1. Copie le modèle dans le dossier `Players`. Mets ton nom de joueur, sans espace.
 2. Clique sur « Generate ».
 3. Ouvre le `.zip` du dossier `output`.
 4. Lis le fichier `Spoiler`. Vérifie les noms des items et des checks.
-5. Vérifie la ligne « Location Count ». Le nombre attendu est 224.
+5. Vérifie la ligne « Location Count ». Le nombre attendu est 222 avec l'APWorld 0.1.9 (224 avant).
 
 **Envoie :** le fichier `Spoiler`. En cas d'erreur, envoie le dernier fichier du dossier `logs`.
 
-### B3. Générations avec d'autres options
+### B3. Générations avec d'autres options — fait par Claude
+
+Claude a lancé ces générations avec le fichier `.apworld` 0.1.4 et Archipelago 0.6.8.
 
 Fais une génération par ligne. Change seulement les options de la ligne.
 
 | N° | Options | À vérifier dans le `Spoiler` | Résultat |
 |---|---|---|---|
-| 1 | `starting_dragon: conrad` | Conrad 1 est ouvert au départ | ____ |
-| 2 | `adult_content: false` | Aucun check Conrad 3. Aucun check adulte. Les 2 caisses existent | ____ |
-| 3 | `adult_content: true`, `censored_names: true` | Noms neutres : Stand, Progressive Trust, Bonus | ____ |
-| 4 | `adult_content: true`, `censored_names: false` | Noms non censurés | ____ |
-| 5 | `level_unlock: individual` | Items « Level Unlock: ... » | ____ |
-| 6 | Toutes les options sur `per_dragon`, `split` et `individual` | La génération réussit | ____ |
-| 7 | `clean_checks: global`, `clean_percent_step: 100`, `dialogue_checks: simple` | La génération réussit avec le minimum de checks | ____ |
-| 8 | `start_with_nothing: true`, 10 essais | Nombre d'échecs sur 10. Attendu : 0 | ____ |
-| 9 | `trap_percentage: 100` | Le remplissage devient des pièges | ____ |
-| 10 | Chaque `goal`, un par un | La génération réussit | ____ |
+| 1 | `starting_dragon: conrad` | Conrad 1 est ouvert au départ | Réussi |
+| 2 | `adult_content: false` | Aucun check Conrad 3. Aucun check adulte. Les 2 caisses existent | Réussi |
+| 3 | `adult_content: true`, `censored_names: true` | Noms neutres : Stand, Progressive Trust, Bonus | Réussi, 265 checks |
+| 4 | `adult_content: true`, `censored_names: false` | Noms non censurés | Réussi, 265 checks |
+| 5 | `level_unlock: individual` | Items « Level Unlock: ... » | Réussi |
+| 6 | Toutes les options sur `per_dragon`, `split` et `individual` | La génération réussit | Réussi, 329 checks |
+| 7 | `clean_checks: global`, `clean_percent_step: 100`, `dialogue_checks: simple` | La génération réussit avec le minimum de checks | Réussi, 147 checks |
+| 8 | `start_with_nothing: true`, 10 essais | Nombre d'échecs sur 10. Attendu : 0 | 0 échec |
+| 9 | `trap_percentage: 100` | Le remplissage devient des pièges | Réussi, aucun « Bucket Refill » |
+| 10 | Chaque `goal`, un par un | La génération réussit | Réussi, 4 sur 4 |
 
 **Envoie :** le tableau. Pour chaque échec, envoie le YAML et le dernier fichier du dossier `logs`.
 
-### B4. Limite du `host.yaml`
+### B4. Limite du `host.yaml` — fait
+
+**Résultat :** avec `clean_percent_step: 1`, la limite par défaut donne des checks de 5 % en 5 % (567 checks). Avec `minimum_clean_percent_step: 1`, les checks avancent de 1 % en 1 % (2167 checks).
 
 1. Mets `clean_checks: global` et `clean_percent_step: 1`.
 2. Lance une génération. Cherche l'avertissement dans la fenêtre ou dans le log.
@@ -200,7 +210,9 @@ Fais une génération par ligne. Change seulement les options de la ligne.
 
 **Envoie :** le texte de l'avertissement et tes notes.
 
-### B5. Serveur, sans le jeu
+### B5. Serveur, sans le jeu — fait
+
+**Résultat :** le client se connecte. `!missing` donne 224 checks, puis 223 après l'envoi de « Ryan 1 - Started ». Les items arrivent. `!hint` a refusé, car un indice coûte 11 points et le joueur en a 1. C'est normal.
 
 1. Clique sur « Host ». Ouvre le `.zip` de B2.
 2. Ouvre « Text Client ». Connecte-toi à `localhost:38281` avec ton nom de joueur.
@@ -209,13 +221,15 @@ Fais une génération par ligne. Change seulement les options de la ligne.
 5. Vérifie que le check disparaît de `!missing`, et qu'un item part.
 6. Écris `/send TonNom Bucket Refill` dans la fenêtre du serveur.
 7. Vérifie que le client affiche l'item.
-8. Écris `!hint Crowbar` dans le client. Vérifie la réponse.
+8. Écris `/hint TonNom Crowbar` dans la fenêtre du serveur. Cette commande ne coûte pas de points. Vérifie la réponse.
 
 **Envoie :** une capture du client et une capture du serveur.
 
 Limite : ce test ne valide pas la victoire. Le mod client doit l'envoyer (partie C).
 
-### B6. Partie à plusieurs
+### B6. Partie à plusieurs — fait
+
+**Résultat :** la génération réussit avec 2 joueurs Drag'n Wash et 1 joueur Luigi's Mansion (1338 checks). Les items sont mélangés entre les 3 joueurs.
 
 1. Mets 2 YAML Drag'n Wash et 1 YAML d'un autre jeu dans `Players`.
 2. Donne un nom différent à chaque joueur.
@@ -226,23 +240,79 @@ Limite : ce test ne valide pas la victoire. Le mod client doit l'envoyer (partie
 
 ---
 
-## C. Tests en jeu avec Archipelago, après la livraison du mod client
+## C. Tests en jeu avec Archipelago
 
-Les étapes détaillées viendront avec le mod. Voici la liste.
+Fais C1 à C3 d'abord. Les autres tests ont besoin de ces trois résultats.
 
-| N° | Test |
-|---|---|
-| C1 | Le mod se connecte au serveur avec le `Newtonsoft.Json` du jeu |
-| C2 | Le menu Archipelago lance chaque case de niveau, avec la bonne route |
-| C3 | Chaque type de check part une seule fois |
-| C4 | Chaque item bloque puis débloque son outil, sa zone ou son niveau |
-| C5 | La fin d'un niveau ramène au menu. La scène d'une romance passe avant |
-| C6 | Avec `adult_content: false`, les scènes sont passées et la fin compte. La demande de support au niveau 12 est censurée |
-| C7 | Chaque goal donne la victoire |
-| C8 | Les 2 caisses arrivent une par une, avec leurs items |
-| C9 | La plume arrive avec son item, dans n'importe quel niveau |
-| C10 | Une coupure de connexion ne perd aucun check |
-| C11 | La partie reprend après un redémarrage. La vraie sauvegarde ne change pas |
-| C12 | Les pièges et le DeathLink marchent |
-| C13 | Une run complète va du premier check au goal |
-| C14 | Les 9 checks des prises partent, avec la main, l'éponge sèche et l'éponge mouillée |
+Règles :
+
+1. Désactive le mod de test « DnW AP Probe ».
+2. Le mod garde seulement 2 logs : `archipelago-log.txt` et `archipelago-log-previous.txt`. Ils sont dans le dossier du mod.
+3. Envoie `archipelago-log.txt` après chaque test, avant de relancer le jeu.
+4. Pour recevoir un item, écris dans la fenêtre du serveur : `/send <ton nom> <item>`. Exemple : `/send TheLynkDNW Sponge`.
+
+### C1. Connexion
+
+1. Lance le serveur avec une génération Drag'n Wash.
+2. Lance le jeu. Clique sur « Archipelago » dans le menu principal.
+3. Écris le serveur (`localhost:38281`) et ton nom. Clique sur « Connexion ».
+4. Vérifie que le menu des niveaux apparaît.
+
+**Envoie :** une capture du menu des niveaux, et `archipelago-log.txt`.
+
+**Résultat (mod 0.1.0, log) :** la connexion marche. Le `Newtonsoft.Json` du jeu convient. 224 checks lus.
+
+### C2. Lancer un niveau
+
+1. Clique sur la case de ton dragon de départ, puis sur « Jouer ».
+2. Vérifie que le dragon arrive, et que tu peux bouger et regarder autour de toi.
+3. Regarde en bas à gauche : les messages de la run. Regarde en haut à droite : le nombre de checks restants.
+4. Appuie sur F1. Écris `!missing`. Clique sur « Envoyer », puis sur « Reprendre ».
+5. Vérifie que la souris contrôle encore la caméra.
+
+**Envoie :** une capture du niveau, une capture de la fenêtre F1, et `archipelago-log.txt`.
+
+**Résultat (mod 0.1.0, log) :** le niveau 1 démarre. Le retour au menu et la relance du niveau marchent. Les checks lancé, introduction, portail, musique, positions, toucher, cœur, visage arrosé et plume partent. À confirmer par le joueur : l'affichage et la caméra.
+
+### C3. Finir un niveau
+
+1. Reste dans ce niveau. Reçois les items qui manquent avec `/send`.
+2. Lave le dragon jusqu'à la fin. Appuie sur le bouton du portail.
+3. Vérifie que tu reviens au menu Archipelago, et que le niveau suivant ne commence pas.
+4. Compare le nombre de checks du menu avec le serveur.
+
+**Envoie :** les checks qui manquent ou qui partent au mauvais moment, et `archipelago-log.txt`.
+
+### Tests suivants
+
+| N° | Test | À noter |
+|---|---|---|
+| C4 | Chaque item bloque puis débloque son outil, sa zone ou son niveau | Les objets visibles sans item, ou bloqués avec l'item |
+| C5 | Chaque route se lance. La scène d'une romance passe, puis le menu revient | La route, et la scène vue |
+| C6 | Avec `adult_content: false`, les scènes sont passées et la fin compte | Tout contenu adulte visible |
+| C7 | Chaque goal donne la victoire. **Réussi pour le nombre de niveaux** (mod 0.1.3, 10 niveaux). Reste : les autres goals | Le message du serveur |
+| C8 | Les 2 caisses arrivent une par une, avec leurs items. Le pied-de-biche les ouvre | Le niveau, et le check reçu |
+| C9 | La plume arrive avec son item, dans n'importe quel niveau | Le niveau |
+| C10 | Ferme le serveur pendant un niveau. Fais un check. Relance le serveur | Le check arrive-t-il ? |
+| C11 | Ferme le jeu, puis relance-le. Ta vraie sauvegarde ne change pas | Le niveau de ta vraie sauvegarde, avant et après |
+| C12 | Les 6 pièges, les améliorations et le DeathLink marchent | L'effet vu, ou « aucun effet » |
+| C13 | Une run complète va du premier check au goal. **Réussi** : 2 runs de 10 niveaux, avec les mods 0.1.3 et 0.1.6 | Les blocages |
+| C15 | « Bucket Refill » remplit le seau. **Réussi au début du niveau** (mod 0.1.2). Reste : pendant le lavage, quand le seau est à moitié vide | Le niveau de l'eau |
+| C16 | Le ventre de chaque dragon donne son check de toucher. **Réussi** pour les 3 dragons (mod 0.1.6 pour Conrad) | Rien |
+| C14 | Les 9 checks des prises partent, avec la main, l'éponge sèche et l'éponge mouillée. **Réussi avec le mod 0.1.1** : les 9 checks sont partis | La prise et l'outil |
+| C17 | Conrad 1 (niveau 2) sans « Trash Can » : les branches restent sur le dragon. Avec l'item : la main les prend, et la poubelle les accepte | Une branche dans la main sans l'item, ou bloquée avec l'item |
+| C18 | F1 pendant un niveau : la liste des checks restants, à gauche | Un nom faux, ou un check déjà fait dans la liste |
+| C19 | Une zone donne son check quand il reste seulement de très petites taches (limite de 80 %) | La zone, et les taches qui restent |
+| C20 | Les noms des checks et des items sont lisibles dans les messages en bas à gauche | Une couleur trop sombre |
+| C21 | Niveau 6 : lance le niveau et fais entrer le dragon. Le log mesure la saleté de chaque zone au début du lavage. **Fait** pour les niveaux 5, 6 et 7 | Rien |
+| C22 | Conrad avec `adult_content: false` : le bassin n'a plus de trou, debout, en marche et sur le dos. **Réussi** (mod 0.1.5) : plus aucun trou | Rien |
+| C23 | Bouge la souris et appuie sur F1 en même temps : la caméra s'arrête. Elle marche encore après « Reprendre ». **Réussi** (mod 0.1.5) | Rien |
+| C24 | Conrad 1 : jette 2 branches avant le début du lavage, puis les 4 autres. Les 6 checks partent. **Réussi** (mod 0.1.5) : les 6 checks sont partis | Rien |
+| C25 | Niveau 12, dialogue du milieu, avec `adult_content: false` : Alexander parle de musique, pas du chevalet | Une phrase coupée ou bizarre |
+| C26 | Conrad 1 avec `adult_content: false` : au milieu, Conrad parle de ses griffes. À la fin, il parle d'une serviette. Essaie aussi les autres réponses | Une phrase ou un choix du jeu qui reste. Envoie le log |
+| C27 | Conrad 2 et Conrad 5 : fais entrer Conrad. Le log mesure la saleté du torse. **Fait pour Conrad 2** (torse 339). Reste Conrad 5 | Rien. Envoie le log |
+| C28 | Finis Conrad 4, Ryan 5 ou Conrad 5 sans une zone presque propre (liste à la fin de la section 7.2 du document). **Réussi pour Ryan 1** sans le ventre | La zone qui manquait, et si le niveau se finit |
+| C29 | Alexander 2 : enlève une botte et garde-la en main 3 secondes. Le check attend. Jette-la : le check part. Même test avec une branche de Conrad 1 | Un check qui part trop tôt, ou qui ne part pas |
+| C30 | **Plus nécessaire** : la run est finie. Run créée avant l'APWorld 0.1.9. Alexander 2 sans « Zone : Ventre » : frotte la tête 2 secondes avec l'éponge mouillée, puis chaque patte arrière. « Tête : propre » et « Pattes : propre » partent | Le check qui manque |
+| C31 | Finis le lavage d'un niveau sans une zone. Quand la barre est pleine, « Terminé » et « Dialogue de fin » sont jaunes | Le niveau et la zone qui manque. Envoie le log |
+| C32 | Conrad 4 et Ryan 4 avec `adult_content: false` : Conrad parle de musique à l'entrée, pas du chevalet. Les choix du repas avec Ryan sont neutres | Une phrase ou un choix du jeu qui reste. Envoie le log |

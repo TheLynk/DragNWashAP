@@ -1,3 +1,6 @@
+from BaseClasses import ItemClassification
+
+from ..data import BODY_PARTS, CASES_BY_ID, DIRT
 from .bases import DragNWashTestBase
 
 
@@ -14,9 +17,22 @@ class TestStart(DragNWashTestBase):
         self.collect_by_name("Wash Zone: Tail")
         self.assertTrue(self.can_reach_location("Ryan 1 - Tail Clean"))
         self.assertFalse(self.can_reach_location("Ryan 1 - Middle Dialogue"))
-        self.collect_by_name(["Wash Zone: Belly", "Wash Zone: Head", "Wash Zone: Paws"])
+        self.assertFalse(self.can_reach_location("Ryan 1 - Completed"))
+        self.collect_by_name("Wash Zone: Paws")
         self.assertTrue(self.can_reach_location("Ryan 1 - Middle Dialogue"))
-        self.assertTrue(self.can_reach_location("Ryan 1 - Completed"))
+
+    def test_middle_dialogue(self) -> None:
+        """Seen in the game: Belly and Paws are enough for the middle dialogue of Ryan 2."""
+        self.collect_by_name(["Progressive Ryan Level", "Wash Zone: Belly"])
+        self.assertFalse(self.can_reach_location("Ryan 2 - Middle Dialogue"))
+        self.collect_by_name("Wash Zone: Paws")
+        self.assertTrue(self.can_reach_location("Ryan 2 - Middle Dialogue"))
+        self.assertFalse(self.can_reach_location("Ryan 2 - Completed"))
+
+    def test_dirt_matches_zones(self) -> None:
+        for number, dirt in DIRT.items():
+            zones = {zone for zone, amount in zip(BODY_PARTS, dirt) if amount}
+            self.assertEqual(zones, CASES_BY_ID[number].needed_zones, number)
 
     def test_progressive_without_conrad_3(self) -> None:
         conrad = self.get_items_by_name("Progressive Conrad Level")
@@ -28,11 +44,34 @@ class TestStart(DragNWashTestBase):
         self.assertTrue(self.can_reach_region("Conrad 4 (Ryan Route)"))
         self.assertFalse(self.can_reach_region("Conrad 4 (Conrad Route)"))
 
+    def test_finish_without_minor_zones(self) -> None:
+        """Seen in the game: Ryan 1 can be finished without the belly, which is almost clean."""
+        self.collect_by_name(["Wash Zone: Tail", "Wash Zone: Paws"])
+        self.assertTrue(self.can_reach_location("Ryan 1 - Completed"))
+        self.assertTrue(self.can_reach_location("Ryan 1 - Ending Dialogue"))
+        self.assertFalse(self.can_reach_location("Ryan 2 - Completed"))
+
+    def test_finish_alexander_1_without_belly(self) -> None:
+        """Seen in the game: the bar gets full without the belly."""
+        self.collect_by_name(["Progressive Alexander Level", "Wash Zone: Tail", "Wash Zone: Paws"])
+        self.assertFalse(self.can_reach_location("Alexander 1 - Completed"))
+        self.collect_by_name("Wash Zone: Head")
+        self.assertTrue(self.can_reach_location("Alexander 1 - Completed"))
+        self.assertTrue(self.can_reach_location("Alexander 1 - Ending Dialogue"))
+        self.assertFalse(self.can_reach_location("Alexander 1 - Belly Clean"))
+
+    def test_finish_alexander_2_without_head(self) -> None:
+        self.collect_by_name(["Progressive Alexander Level", "Wash Zone: Belly", "Trash Can"])
+        self.assertTrue(self.can_reach_location("Alexander 2 - Middle Dialogue"))
+        self.assertFalse(self.can_reach_location("Alexander 2 - Completed"))
+        self.collect_by_name("Wash Zone: Paws")
+        self.assertTrue(self.can_reach_location("Alexander 2 - Completed"))
+
     def test_ladder(self) -> None:
         self.collect_by_name(["Progressive Alexander Level", "Wash Zone: Head"])
-        self.assertFalse(self.can_reach_location("Alexander 1 - Head Clean"))
-        self.collect_by_name("Step Ladder")
         self.assertTrue(self.can_reach_location("Alexander 1 - Head Clean"))
+        ladder = [item for item in self.multiworld.itempool if item.name == "Step Ladder"]
+        self.assertEqual([item.classification for item in ladder], [ItemClassification.useful])
 
     def test_feather_and_crates(self) -> None:
         self.collect_by_name("Phoenix Feather")
@@ -122,4 +161,4 @@ class TestAllRomances(DragNWashTestBase):
 
 
 class TestAnyRomance(DragNWashTestBase):
-    options = {"goal": "any_romance", "adult_content": True, "censored_names": False, "logic_difficulty": "hard"}
+    options = {"goal": "any_romance", "adult_content": True, "censored_names": False}

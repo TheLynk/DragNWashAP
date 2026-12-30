@@ -42,7 +42,7 @@ BUCKET_REFILL = "Bucket Refill"
 
 # Given at the start when start_with_nothing is off, with the sponge(s).
 STARTING_TOOLS = (BUCKET, WATER_GUN, FAUCET, GATE, JUKEBOX)
-OTHER_TOOLS = (LADDER, CROWBAR, MEDKIT, TRASH_CAN)
+OTHER_TOOLS = (CROWBAR, MEDKIT, TRASH_CAN)
 
 SPONGE_UPGRADES = ("Progressive Sponge Size", "Progressive Soap Duration", "Progressive Scrubbing Speed")
 UPGRADE_COPIES = 3
@@ -103,7 +103,9 @@ def _build_table() -> dict[str, ItemData]:
         add(301 + 10 * index, "Sponge Upgrades", USEFUL, *(for_dragon(name, dragon) for name in SPONGE_UPGRADES))
         add(401 + 10 * index, "Adult", PROGRESSION, *(for_dragon(name, dragon) for name in adult))
 
-    add(501, "Tools", PROGRESSION, *STARTING_TOOLS, *OTHER_TOOLS)
+    add(501, "Tools", PROGRESSION, *STARTING_TOOLS)
+    add(506, "Tools", USEFUL, LADDER)  # helps with Alexander, but the logic never asks for it
+    add(507, "Tools", PROGRESSION, *OTHER_TOOLS)
     add(521, "Objects", PROGRESSION, CRATE, PHOENIX_FEATHER)
     add(531, "Picnic", PROGRESSION, *(picnic_item(food) for food in PICNIC_FOODS))
     add(601, "Player Upgrades", USEFUL, *OTHER_UPGRADES)
@@ -145,10 +147,7 @@ def zone_items(world: DragNWashWorld, zones: frozenset[str], dragon: str) -> lis
 
 def create_item(world: DragNWashWorld, name: str) -> DragNWashItem:
     data = ITEM_TABLE[name]
-    classification = data.classification
-    if name == LADDER and world.options.logic_difficulty == "hard":
-        classification = USEFUL  # the logic never asks for it
-    return DragNWashItem(name, classification, data.id, world.player)
+    return DragNWashItem(name, data.classification, data.id, world.player)
 
 
 def starting_items(world: DragNWashWorld) -> list[str]:
@@ -204,7 +203,7 @@ def create_all_items(world: DragNWashWorld) -> None:
         for name in starting_items(world):
             world.push_precollected(world.create_item(name))
 
-    pool = progression_items(world)
+    pool = [*progression_items(world), LADDER]  # the Step Ladder is a tool, so it is always in the pool
     useful = useful_items(world)
     free = len(world.multiworld.get_unfilled_locations(world.player)) - len(pool)
     if len(useful) > free:  # never happens today, see section 6.5 of the design document
