@@ -48,8 +48,7 @@ SPONGE_UPGRADES = ("Progressive Sponge Size", "Progressive Soap Duration", "Prog
 UPGRADE_COPIES = 3
 OTHER_UPGRADES = {"Progressive Water Pressure": 3, "Progressive Walk Speed": 2, "Jump Boost": 1}
 
-TRAPS = ("Sneeze Trap", "Hidden Sponge Trap", "Fast Music Trap", "Stubborn Dragon Trap", "Teleport Trap",
-         "Weather Trap")
+TRAPS = ("Hidden Sponge Trap", "Music Change Trap", "Stubborn Dragon Trap", "Teleport Trap", "Weather Trap")
 
 # (censored, uncensored)
 TRUST = ("Progressive Trust", "Progressive Arousal")
@@ -110,7 +109,7 @@ def _build_table() -> dict[str, ItemData]:
     add(531, "Picnic", PROGRESSION, *(picnic_item(food) for food in PICNIC_FOODS))
     add(601, "Player Upgrades", USEFUL, *OTHER_UPGRADES)
     add(701, "Filler", FILLER, BUCKET_REFILL)
-    add(801, "Traps", TRAP, *TRAPS)
+    add(802, "Traps", TRAP, *TRAPS)  # 801 was the Sneeze Trap, removed in 0.1.15: never use this ID again
     return table
 
 

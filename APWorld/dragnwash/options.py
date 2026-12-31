@@ -9,7 +9,7 @@ from Options import (Choice, DeathLink, DefaultOnToggle, OptionGroup, PerGameCom
 class Goal(Choice):
     """What you must do to win.
 
-    number_levels: complete a number of different levels (see Levels Required).
+    number_levels: complete a number of levels (see Levels Required).
     any_romance: see one romance ending.
     specific_romance: see the ending chosen in Specific Route.
     all_romances: see all four romance endings.
@@ -25,11 +25,12 @@ class Goal(Choice):
 
 
 class LevelsRequired(Range):
-    """Number of different levels to complete. Only used by the number_levels goal.
-    Two route versions of the same level count once. The maximum is 14 when Adult Content is off."""
+    """Number of levels to complete. Only used by the number_levels goal.
+    Each route version of a level counts: Conrad 4, Ryan 5 and Conrad 5 have 3 versions, Alexander 5 has 2.
+    The maximum is 21 when Adult Content is off."""
     display_name = "Levels Required"
     range_start = 1
-    range_end = 15
+    range_end = 22
     default = 10
 
 
@@ -145,12 +146,45 @@ class PoseChecks(Choice):
     default = 0
 
 
+class ReactionChecks(Choice):
+    """What the dragon does when you touch it: each body part touched, each position, the heart animation and the face sprayed.
+
+    per_dragon: these checks count once for each dragon. The positions follow Position Checks.
+    per_level: these checks count again in each level and each route version. Position Checks is ignored.
+    per_level adds about 280 checks.
+    """
+    display_name = "Reaction Checks"
+    option_per_dragon = 0
+    option_per_level = 1
+    default = 0
+
+
+class OutletChecks(Choice):
+    """The 3 outlets, each with the hand, the dry sponge and the wet sponge.
+
+    once: 9 checks. per_level: 9 checks in each level and each route version (189, or 198 with Adult Content)."""
+    display_name = "Outlet Checks"
+    option_once = 0
+    option_per_level = 1
+    default = 0
+
+
+class MusicChecks(Choice):
+    """The music changed with the jukebox.
+
+    once: 1 check. per_level: 1 check in each level and each route version (21, or 22 with Adult Content)."""
+    display_name = "Music Checks"
+    option_once = 0
+    option_per_level = 1
+    default = 0
+
+
 class WoundChecks(Choice):
-    """single: one check for all the wounds of Conrad 2. split: one check for each wound."""
+    """single: one check for all the wounds of Conrad 2. split: one more check for each wound."""
     display_name = "Wound Checks"
     option_single = 0
     option_split = 1
-    default = 0
+    default = 1
 
 
 class PicnicItems(Toggle):
@@ -226,6 +260,9 @@ class DragNWashOptions(PerGameCommonOptions):
     clean_percent_step: CleanPercentStep
     dialogue_checks: DialogueChecks
     pose_checks: PoseChecks
+    reaction_checks: ReactionChecks
+    outlet_checks: OutletChecks
+    music_checks: MusicChecks
     wound_checks: WoundChecks
     picnic_items: PicnicItems
     adult_content: AdultContent
@@ -242,7 +279,7 @@ class DragNWashOptions(PerGameCommonOptions):
 SLOT_DATA_OPTIONS = (
     "goal", "levels_required", "specific_route", "starting_dragon", "level_unlock", "zone_unlock", "paw_unlock",
     "sponge_unlock", "sponge_upgrades", "start_with_nothing", "clean_checks",
-    "clean_percent_step", "dialogue_checks", "pose_checks", "wound_checks", "picnic_items", "adult_content",
+    "clean_percent_step", "dialogue_checks", "pose_checks", "reaction_checks", "outlet_checks", "music_checks", "wound_checks", "picnic_items", "adult_content",
     "adult_unlock", "mount_unlock", "intimate_checks", "censored_names", "death_link",
 )
 
@@ -250,7 +287,8 @@ option_groups = [
     OptionGroup("Goal", [Goal, LevelsRequired, SpecificRoute]),
     OptionGroup("Start", [StartingDragon, StartWithNothing]),
     OptionGroup("Unlocks", [LevelUnlock, ZoneUnlock, PawUnlock, SpongeUnlock, SpongeUpgrades, PicnicItems]),
-    OptionGroup("Checks", [CleanChecks, CleanPercentStep, DialogueChecks, PoseChecks, WoundChecks]),
+    OptionGroup("Checks", [CleanChecks, CleanPercentStep, DialogueChecks, PoseChecks, ReactionChecks, OutletChecks,
+                           MusicChecks, WoundChecks]),
     OptionGroup("Adult Content", [AdultContent, AdultUnlock, MountUnlock, IntimateChecks, CensoredNames]),
     OptionGroup("Traps and Death Link", [TrapPercentage, DragNWashDeathLink]),
 ]

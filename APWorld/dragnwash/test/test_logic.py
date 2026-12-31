@@ -22,12 +22,30 @@ class TestStart(DragNWashTestBase):
         self.assertTrue(self.can_reach_location("Ryan 1 - Middle Dialogue"))
 
     def test_middle_dialogue(self) -> None:
-        """Seen in the game: Belly and Paws are enough for the middle dialogue of Ryan 2."""
+        """Seen in the game: Belly and Tail, or Belly and Paws, are enough for the middle dialogue of Ryan 2."""
         self.collect_by_name(["Progressive Ryan Level", "Wash Zone: Belly"])
+        self.assertFalse(self.can_reach_location("Ryan 2 - Middle Dialogue"))
+        tail = self.get_items_by_name("Wash Zone: Tail")
+        self.collect(tail)
+        self.assertTrue(self.can_reach_location("Ryan 2 - Middle Dialogue"))
+        self.remove(tail)
         self.assertFalse(self.can_reach_location("Ryan 2 - Middle Dialogue"))
         self.collect_by_name("Wash Zone: Paws")
         self.assertTrue(self.can_reach_location("Ryan 2 - Middle Dialogue"))
         self.assertFalse(self.can_reach_location("Ryan 2 - Completed"))
+
+    def test_middle_dialogue_ryan_3(self) -> None:
+        """Seen in the game: the paws alone open the middle dialogue of Ryan 3."""
+        self.collect_by_name(["Progressive Ryan Level", "Wash Zone: Paws"])
+        self.assertTrue(self.can_reach_location("Ryan 3 - Middle Dialogue"))
+        self.assertFalse(self.can_reach_location("Ryan 3 - Completed"))
+
+    def test_hidden_dirt_does_not_help(self) -> None:
+        """The player sees no dirt on the belly in Alexander 1, so this zone does not open the middle dialogue."""
+        self.collect_by_name(["Progressive Alexander Level", "Wash Zone: Belly", "Wash Zone: Head", "Wash Zone: Paws"])
+        self.assertFalse(self.can_reach_location("Alexander 1 - Middle Dialogue"))
+        self.collect_by_name("Wash Zone: Tail")
+        self.assertTrue(self.can_reach_location("Alexander 1 - Middle Dialogue"))
 
     def test_dirt_matches_zones(self) -> None:
         for number, dirt in DIRT.items():
@@ -51,21 +69,60 @@ class TestStart(DragNWashTestBase):
         self.assertTrue(self.can_reach_location("Ryan 1 - Ending Dialogue"))
         self.assertFalse(self.can_reach_location("Ryan 2 - Completed"))
 
-    def test_finish_alexander_1_without_belly(self) -> None:
-        """Seen in the game: the bar gets full without the belly."""
-        self.collect_by_name(["Progressive Alexander Level", "Wash Zone: Tail", "Wash Zone: Paws"])
+    def test_finish_alexander_1_needs_belly(self) -> None:
+        """The belly holds 24% of the dirt, and the sponge does not wash a locked zone over the edge."""
+        self.collect_by_name(["Progressive Alexander Level", "Wash Zone: Tail", "Wash Zone: Paws", "Wash Zone: Head"])
         self.assertFalse(self.can_reach_location("Alexander 1 - Completed"))
-        self.collect_by_name("Wash Zone: Head")
+        self.collect_by_name("Wash Zone: Belly")
         self.assertTrue(self.can_reach_location("Alexander 1 - Completed"))
         self.assertTrue(self.can_reach_location("Alexander 1 - Ending Dialogue"))
-        self.assertFalse(self.can_reach_location("Alexander 1 - Belly Clean"))
 
-    def test_finish_alexander_2_without_head(self) -> None:
-        self.collect_by_name(["Progressive Alexander Level", "Wash Zone: Belly", "Trash Can"])
-        self.assertTrue(self.can_reach_location("Alexander 2 - Middle Dialogue"))
+    def test_finish_alexander_2_with_belly_only(self) -> None:
+        """Seen in the game: the belly holds 94% of the dirt, and the game removes the rest."""
+        self.collect_by_name(["Progressive Alexander Level", "Trash Can"])
         self.assertFalse(self.can_reach_location("Alexander 2 - Completed"))
-        self.collect_by_name("Wash Zone: Paws")
+        self.collect_by_name("Wash Zone: Belly")
+        self.assertTrue(self.can_reach_location("Alexander 2 - Middle Dialogue"))
         self.assertTrue(self.can_reach_location("Alexander 2 - Completed"))
+        self.assertTrue(self.can_reach_location("Alexander 2 - Ending Dialogue"))
+
+    def test_finish_without_head(self) -> None:
+        """Seen in the game: Ryan 2 without the head (16% of the dirt). Without the head and the tail, too much is left."""
+        self.collect_by_name(["Progressive Ryan Level", "Wash Zone: Belly", "Wash Zone: Paws"])
+        self.assertFalse(self.can_reach_location("Ryan 2 - Completed"))
+        self.collect_by_name("Wash Zone: Tail")
+        self.assertTrue(self.can_reach_location("Ryan 2 - Completed"))
+        self.assertFalse(self.can_reach_location("Ryan 2 - Head Clean"))
+
+    def test_finish_without_tail(self) -> None:
+        self.collect_by_name(["Progressive Ryan Level", "Wash Zone: Belly", "Wash Zone: Paws", "Wash Zone: Head"])
+        self.assertTrue(self.can_reach_location("Ryan 2 - Completed"))
+        self.assertFalse(self.can_reach_location("Ryan 2 - Tail Clean"))
+
+    def test_wounds_are_separate(self) -> None:
+        self.collect_by_name("Progressive Conrad Level")
+        self.assertFalse(self.can_reach_location("Conrad 2 - Wound 5 Bandaged"))
+        self.collect_by_name("First Aid Kit")
+        for number in range(1, 6):
+            self.assertTrue(self.can_reach_location(f"Conrad 2 - Wound {number} Bandaged"))
+        self.assertTrue(self.can_reach_location("Conrad 2 - All Wounds Bandaged"))
+
+    def test_middle_dialogue_conrad_2(self) -> None:
+        """The bandages count for 25%, so a third of the dirt is enough. The belly and the tail hold 31%."""
+        self.collect_by_name(["Progressive Conrad Level", "First Aid Kit", "Wash Zone: Tail", "Wash Zone: Belly"])
+        self.assertFalse(self.can_reach_location("Conrad 2 - Middle Dialogue"))
+        self.collect_by_name("Wash Zone: Paws")
+        self.assertTrue(self.can_reach_location("Conrad 2 - Middle Dialogue"))
+        self.assertFalse(self.can_reach_location("Conrad 2 - Completed"))
+
+    def test_all_sticks_and_boots(self) -> None:
+        self.collect_by_name("Progressive Conrad Level")
+        self.assertFalse(self.can_reach_location("Conrad 1 - All Sticks Thrown Away"))
+        self.collect_by_name("Trash Can")
+        self.assertTrue(self.can_reach_location("Conrad 1 - All Sticks Thrown Away"))
+        self.assertFalse(self.can_reach_location("Alexander 2 - All Boots Thrown Away"))
+        self.collect_by_name("Progressive Alexander Level")
+        self.assertTrue(self.can_reach_location("Alexander 2 - All Boots Thrown Away"))
 
     def test_ladder(self) -> None:
         self.collect_by_name(["Progressive Alexander Level", "Wash Zone: Head"])
@@ -139,6 +196,20 @@ class TestPicnicLevel(DragNWashTestBase):
         self.assertFalse(self.can_reach_location("Ryan - Face Sprayed"))
 
 
+class TestRyan5WithoutHead(DragNWashTestBase):
+    def test_paws_are_enough(self) -> None:
+        """The bar shows 82.4% with the paws, and the game removes the rest from 80%."""
+        self.collect_all_but(["Wash Zone: Head"])
+        for route in ("Ryan Route", "Conrad Route", "Ryan + Conrad Route"):
+            self.assertTrue(self.can_reach_location(f"Ryan 5 ({route}) - Middle Dialogue"), route)
+            self.assertTrue(self.can_reach_location(f"Ryan 5 ({route}) - Completed"), route)
+            self.assertFalse(self.can_reach_location(f"Ryan 5 ({route}) - Head Clean"), route)
+
+    def test_paws_are_needed(self) -> None:
+        self.collect_all_but(["Wash Zone: Paws"])
+        self.assertFalse(self.can_reach_location("Ryan 5 (Ryan Route) - Completed"))
+
+
 class TestAlexanderEnding(DragNWashTestBase):
     options = {"goal": "specific_romance", "specific_route": "alexander"}
 
@@ -162,3 +233,40 @@ class TestAllRomances(DragNWashTestBase):
 
 class TestAnyRomance(DragNWashTestBase):
     options = {"goal": "any_romance", "adult_content": True, "censored_names": False}
+
+
+class TestPerLevel(DragNWashTestBase):
+    """Touch, position, outlet and music checks in each level."""
+    options = {"reaction_checks": "per_level", "outlet_checks": "per_level", "music_checks": "per_level",
+               "level_unlock": "individual", "sponge_unlock": "per_dragon", "pose_checks": "per_dragon"}
+
+    def test_names(self) -> None:
+        names = {location.name for location in self.multiworld.get_locations(self.player)}
+        for name in ("Ryan - Head Touched", "Ryan - Tail Raised", "Tail Raised", "Make Alexander Sit", "Music Changed",
+                     "Ryan - Heart Animation", "Touch the Gate Outlet (Hand)", "Ryan 4 - Face Sprayed",
+                     "Conrad 2 - Tail Raised", "Conrad 1 - Head Lowered", "Alexander 1 - Rolled on Back"):
+            self.assertNotIn(name, names)
+        for name in ("Ryan 1 - Head Touched", "Conrad 2 - Head Touched", "Alexander 1 - Sat Down", "Ryan 4 - Music Changed",
+                     "Ryan 5 (Conrad Route) - Tail Raised", "Conrad 4 (Ryan Route) - Touch the Gate Outlet (Wet Sponge)"):
+            self.assertIn(name, names)
+
+    def test_levels(self) -> None:
+        for name in ("Rolled on Back", "Belly Touched", "Face Sprayed", "Music Changed", "Touch the Corner Outlet (Wet Sponge)"):
+            self.assertTrue(self.can_reach_location(f"Ryan 1 - {name}"), name)
+            self.assertFalse(self.can_reach_location(f"Ryan 2 - {name}"), name)
+        self.collect_by_name("Level Unlock: Ryan 2")
+        self.assertTrue(self.can_reach_location("Ryan 2 - Rolled on Back"))
+
+
+class TestPerLevelNothing(DragNWashTestBase):
+    options = {**TestPerLevel.options, "start_with_nothing": True}
+
+    def test_start(self) -> None:
+        self.assertTrue(self.can_reach_location("Ryan 1 - Touch the Gate Outlet (Hand)"))
+        for name in ("Head Touched", "Music Changed", "Touch the Gate Outlet (Dry Sponge)"):
+            self.assertFalse(self.can_reach_location(f"Ryan 1 - {name}"), name)
+        self.collect_by_name("Sponge (Conrad)")
+        self.assertFalse(self.can_reach_location("Ryan 1 - Touch the Gate Outlet (Dry Sponge)"))
+        self.collect_by_name("Sponge (Ryan)")
+        self.assertTrue(self.can_reach_location("Ryan 1 - Touch the Gate Outlet (Dry Sponge)"))
+        self.assertFalse(self.can_reach_location("Ryan 1 - Touch the Gate Outlet (Wet Sponge)"))

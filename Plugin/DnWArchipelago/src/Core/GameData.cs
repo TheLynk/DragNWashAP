@@ -52,8 +52,8 @@ namespace DnWArchipelago.Core
         public const long PicnicEgg = 531, PicnicHam = 532, PicnicGrapes = 533, PicnicMelon = 534;
         public const long WaterPressure = 601, WalkSpeed = 602, JumpBoost = 603;
         public const long BucketRefill = 701;
-        public const long TrapSneeze = 801, TrapHiddenSponge = 802, TrapFastMusic = 803, TrapStubborn = 804, TrapTeleport = 805, TrapWeather = 806;
-        public static bool IsConsumable(long id) { return id == BucketRefill || (id >= TrapSneeze && id <= TrapWeather); }
+        public const long TrapHiddenSponge = 802, TrapMusic = 803, TrapStubborn = 804, TrapTeleport = 805, TrapWeather = 806;
+        public static bool IsConsumable(long id) { return id == BucketRefill || (id >= TrapHiddenSponge && id <= TrapWeather); }
     }
 
     public static class Loc
@@ -61,7 +61,9 @@ namespace DnWArchipelago.Core
         // Checks of a case: 30000 + case * 100 + offset
         public const int Started = 0, Completed = 1, Intro = 2, Middle = 3, Ending = 4, SimpleDialogue = 5;
         public const int Finish = 6, MountUsed = 8;     // + 1 = uncensored name
-        public const int Sticks = 50, AllWounds = 50, Wounds = 51, Boots = 50, MountAssembled = 50, Questions = 50, Basket = 50, Foods = 51;
+        public const int Sticks = 50, AllSticks = 56, AllWounds = 50, Wounds = 51, Boots = 50, AllBoots = 52, MountAssembled = 50, Questions = 50, Basket = 50, Foods = 51;
+        // Checks that count again in each level, with the per_level options
+        public const int CasePoses = 10, CaseSit = 17, CaseHeart = 18, CaseFace = 19, CaseTouched = 20, CaseMusic = 27, CaseOutlets = 30;
         // Checks of the run
         public const long Music = 40000, GateButton = 40001, Crates = 40002, StoreFeather = 40004, Sit = 40005, Outlets = 40010, Poses = 40020;
         // Checks of a dragon: 41000 + dragon * 1000 + offset
@@ -131,25 +133,50 @@ namespace DnWArchipelago.Core
             return new LevelCase { Id = id, Level = level, Dragon = dragon, Number = number, Zones = zones, MinorZones = minor, Finish = finish, Mount = mount, AdultTouch = adultTouch, Routes = routes ?? new long[0], Suffix = suffix };
         }
 
-        // Dirt of each zone at the start of the level, in the order of BodyParts. Same numbers as DIRT in data.py.
-        private static readonly int[] D11 = { 1858, 0, 691, 856, 1, 1, 0 }, D13 = { 887, 9, 1738, 1785, 0, 0, 0 };
-        private static readonly int[] D14 = { 893, 0, 225, 223, 214, 213, 106 }, D15 = { 328, 962, 105, 188, 296, 417, 1293 };
+        // Dirt of each zone at the start of the level (points x strength / 100), in the order of BodyParts. Same numbers as DIRT in data.py.
+        private static readonly int[] D11 = { 4123, 0, 1649, 2020, 3, 2, 0 }, D13 = { 473, 3, 1118, 1110, 0, 0, 0 }, D14 = { 1722, 0, 571, 566, 543, 540, 192 }, D15 = { 477, 1799, 195, 345, 638, 820, 2678 };
         public static readonly Dictionary<int, int[]> Dirt = new Dictionary<int, int[]>
         {
-            { 1, new[] { 5, 2, 1809, 1871, 3035, 3170, 329 } }, { 2, new[] { 333, 0, 130, 161, 151, 0, 334 } },
-            { 3, new[] { 7, 29, 13, 11, 17, 0, 37 } }, { 4, new[] { 203, 541, 61, 62, 97, 94, 81 } },
-            { 5, new[] { 2459, 215, 396, 327, 466, 273, 1583 } }, { 6, new[] { 2, 1404, 0, 0, 54, 77, 0 } }, { 7, new[] { 644, 0, 375, 348, 0, 0, 0 } },
-            { 9, new[] { 321, 24, 25, 75, 92, 92, 0 } }, { 11, D11 }, { 12, D11 }, { 13, D11 },
-            { 14, new[] { 432, 90, 94, 0, 0, 0, 0 } }, { 15, D13 }, { 16, D13 }, { 17, D13 }, { 18, D14 }, { 19, D14 },
-            { 20, new[] { 860, 1614, 67, 10, 0, 0, 1 } }, { 21, D15 }, { 22, D15 },
+            { 1, new[] { 12, 5, 4480, 4632, 7485, 7931, 650 } },
+            { 2, new[] { 657, 0, 267, 299, 294, 0, 620 } },
+            { 3, new[] { 8, 33, 16, 10, 19, 0, 49 } },
+            { 4, new[] { 195, 577, 63, 68, 119, 113, 67 } },
+            { 5, new[] { 3429, 239, 508, 352, 652, 295, 2103 } },
+            { 6, new[] { 4, 2242, 0, 0, 67, 73, 0 } },
+            { 7, new[] { 1033, 0, 799, 778, 0, 0, 0 } },
+            { 9, new[] { 463, 32, 31, 81, 131, 144, 0 } },
+            { 11, D11 },
+            { 12, D11 },
+            { 13, D11 },
+            { 14, new[] { 625, 133, 136, 0, 0, 0, 0 } },
+            { 15, D13 },
+            { 16, D13 },
+            { 17, D13 },
+            { 18, D14 },
+            { 19, D14 },
+            { 20, new[] { 1030, 2119, 103, 15, 0, 0, 2 } },
+            { 21, D15 },
+            { 22, D15 },
         };
-        public const int MiddleDirtPercent = 65;
 
-        /// <summary>Zones that a player did not need to finish the level, by case. Same as NOT_NEEDED_TO_FINISH in the world.</summary>
-        public static readonly Dictionary<int, Zone> NotNeededToFinish = new Dictionary<int, Zone> { { 3, Zone.Belly }, { 6, Zone.Head } };
+        public const int MiddleDirtPercent = 53, FinishDirtPercent = 83;
+        /// <summary>Ryan 5: the bar shows 82.4 % without the head, and the player finished the level.</summary>
+        public static readonly Dictionary<int, int> FinishDirtPercentSeen = new Dictionary<int, int> { { 15, 82 }, { 16, 82 }, { 17, 82 } };
+        /// <summary>With bandages or boots, the task gives 25 % and the wash the other 75 %.</summary>
+        public static readonly Dictionary<int, int> MiddleDirtPercentTask = new Dictionary<int, int> { { 5, 38 }, { 6, 38 } };
 
-        /// <summary>Zones with a clean check, but with no dirt that the player can see. The mod gives the check when the sponge rubs them.</summary>
-        public static readonly Dictionary<int, Zone> RubToClean = new Dictionary<int, Zone> { { 6, Zone.Head | Zone.BackLeft | Zone.BackRight } };
+        /// <summary>Zones with a clean check, but with no dirt that the player can see. They do not help to open the middle dialogue. In a run with these checks, the mod gives them when the sponge rubs the zone.</summary>
+        public static readonly Dictionary<int, Zone> RubToClean = new Dictionary<int, Zone> { { 3, Zone.Belly }, { 6, Zone.Head | Zone.BackLeft | Zone.BackRight } };
+        /// <summary>The same with adult content off: all the dirt of this zone is on a part that the mod hides.</summary>
+        public static readonly Dictionary<int, Zone> RubToCleanCensored = new Dictionary<int, Zone> { { 20, Zone.Belly } };
+
+        public static Zone HiddenZones(int caseId, bool adult)
+        {
+            Zone a, b = Zone.None;
+            RubToClean.TryGetValue(caseId, out a);
+            if (!adult) RubToCleanCensored.TryGetValue(caseId, out b);
+            return a | b;
+        }
 
         public static LevelCase CaseById(int id) { return Cases.FirstOrDefault(c => c.Id == id); }
 

@@ -35,6 +35,7 @@ namespace DnWArchipelago.Core
         private string _host, _name, _password;
         private DateTime _retryAt = DateTime.MaxValue;
         private int _retries;
+        private volatile bool _plainSocket;  // the compressed socket did not work here: use the one of the library
 
         public LinkState State { get; private set; }
         public Run Run { get; private set; }
@@ -57,6 +58,7 @@ namespace DnWArchipelago.Core
             Run = null;
             _host = CleanHost(host); _name = (name ?? "").Trim(); _password = password ?? "";
             _retries = 0;
+            _plainSocket = false;
             Error = null;
             Start();
         }
@@ -128,12 +130,13 @@ namespace DnWArchipelago.Core
             int colon = h.LastIndexOf(':');
             int parsed;
             if (colon > scheme && int.TryParse(h.Substring(colon + 1), out parsed)) { port = parsed; h = h.Substring(0, colon); }
-            ArchipelagoSession session = ArchipelagoSessionFactory.CreateSession(h, port);
+            CompressedSocket socket;
+            ArchipelagoSession session = CreateSession(attempt, h, port, out socket);
 
             session.MessageLog.OnMessageReceived += m => { LogLine line = Format(session, m); Post(attempt, () => { if (Message != null) Message(line); }); };
             session.Socket.ErrorReceived += (e, message) => Post(attempt, () => Log("Socket error: " + message));
             session.Socket.SocketClosed += reason => Post(attempt, () => Lost(reason));
-            session.Locations.CheckedLocationsUpdated += ids => { long[] list = ids.ToArray(); Post(attempt, () => { if (Run != null) Run.AddChecked(list); }); };
+            session.Locations.CheckedLocationsUpdated += ids => { long[] list = ids.ToArray(); Post(attempt, () => { if (Run != null) Run.ServerChecked(list); }); };
 
             LoginResult result = session.TryConnectAndLogin(GameData.GameName, name, ItemsHandlingFlags.AllItems, ProtocolVersion, null, null, password.Length > 0 ? password : null, true);
             var ok = result as LoginSuccessful;
@@ -141,11 +144,22 @@ namespace DnWArchipelago.Core
             {
                 var bad = (LoginFailure)result;
                 bool refused = bad.ErrorCodes != null && bad.ErrorCodes.Length > 0;
+                if (!refused && socket != null && socket.Unusable)
+                {
+                    string problem = socket.Problem;
+                    _plainSocket = true;
+                    Try(() => socket.DisconnectAsync());
+                    _queue.Enqueue(() => Log("Compressed connection not possible (" + problem + "). Connection without compression."));
+                    Login(attempt, host, name, password);
+                    return;
+                }
                 string text = string.Join(" ", bad.Errors.Distinct().ToArray());
                 Try(() => session.Socket.DisconnectAsync());
                 Post(attempt, () => Failed(text, !refused));
                 return;
             }
+            string how = socket == null ? "no compression" : (socket.Compressed ? "compressed" : "no compression") + (socket.Secure ? ", TLS" : "");
+            Post(attempt, () => Log("Connection: " + how));
             string seed = session.RoomState.Seed;
             long[] all = session.Locations.AllLocations.ToArray(), done = session.Locations.AllLocationsChecked.ToArray();
             SlotOptions options = SlotOptions.Parse(ok.SlotData);
@@ -156,6 +170,27 @@ namespace DnWArchipelago.Core
                 death.EnableDeathLink();
             }
             Post(attempt, () => Connected(session, seed, options, all, done));
+        }
+
+        private ArchipelagoSession CreateSession(int attempt, string host, int port, out CompressedSocket socket)
+        {
+            socket = null;
+            if (!_plainSocket)
+            {
+                try
+                {
+                    int scheme = host.IndexOf("://", StringComparison.Ordinal);
+                    bool? secure = scheme < 0 ? (bool?)null : host.StartsWith("wss", StringComparison.OrdinalIgnoreCase);
+                    var mine = new CompressedSocket(scheme < 0 ? host : host.Substring(scheme + 3), port, secure);
+                    ArchipelagoSession session = mine.CreateSession();
+                    // A message that cannot be read: the next connection has no compression.
+                    mine.SocketClosed += r => { if (mine.Unusable) _plainSocket = true; };
+                    socket = mine;
+                    return session;
+                }
+                catch (Exception e) { _plainSocket = true; Post(attempt, () => Log("Compressed connection not possible: " + e)); }
+            }
+            return ArchipelagoSessionFactory.CreateSession(host, port);
         }
 
         private void Connected(ArchipelagoSession session, string seed, SlotOptions options, long[] all, long[] done)

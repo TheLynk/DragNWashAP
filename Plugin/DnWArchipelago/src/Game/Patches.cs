@@ -40,6 +40,8 @@ namespace DnWArchipelago.Game
                     }
             Log("Interactable patches: " + n);
             p.ApplyAll("WalkNWashParticleSystemSoap", "OnFluidCollision", "SoapPrefix");
+            p.ApplyAll("WalkNWashCleanState+CleanStateQuery", "GetCleanStateStatusAsync", "MeasurePrefix");
+            p.ApplyAll(G.StateName, "CleanEvaluationUpdated", "BarPrefix");
             // The camera stops while the window is open
             p.ApplyAll("LookController", "AddLookRotation", "LookPrefix");
             p.ApplyAll("LookController", "addLookRotation", "LookPrefix");
@@ -50,7 +52,7 @@ namespace DnWArchipelago.Game
             var hook = new GameObject("DnWArchipelago");
             UnityEngine.Object.DontDestroyOnLoad(hook);
             _hook = hook.AddComponent<LateHook>();
-            _hook.Late = () => { HideIntimate(); Safe("lines", CensorLines); LateUi(); };
+            _hook.Late = () => { if (_phase == Phase.Playing && Run != null) Safe("locked zones", KeepLockedZones); HideIntimate(); ShadeLockedZones(); Safe("lines", CensorLines); LateUi(); };
             Log("Patches done.");
             if (AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetType("DnWAPProbe.ProbeMod", false) != null))
             {

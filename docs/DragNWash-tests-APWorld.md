@@ -1,12 +1,12 @@
 # Drag'n Wash : tests pour l'APWorld
 
-Mise à jour : 30 décembre 2026
+Mise à jour : 31 décembre 2026
 
 | Partie | Quand | Outil |
 |---|---|---|
 | A. Tests en jeu | Maintenant | DnW AP Probe 0.2.12 |
 | B. Tests Archipelago | Maintenant | Archipelago 0.6.8, APWorld 0.1.4 |
-| C. Tests en jeu avec Archipelago | Maintenant | Mod client 0.1.10, APWorld 0.1.4 à 0.1.9 |
+| C. Tests en jeu avec Archipelago | Maintenant | Mod client 0.1.32, APWorld 0.1.4 à 0.1.17 |
 
 Règles :
 
@@ -172,7 +172,7 @@ Ces tests ne demandent pas le jeu. Le client du jeu n'existe pas encore. Avant c
 2. Clique sur « Generate ».
 3. Ouvre le `.zip` du dossier `output`.
 4. Lis le fichier `Spoiler`. Vérifie les noms des items et des checks.
-5. Vérifie la ligne « Location Count ». Le nombre attendu est 222 avec l'APWorld 0.1.9 (224 avant).
+5. Vérifie la ligne « Location Count ». Le nombre attendu est 227 avec l'APWorld 0.1.12 ou 0.1.13 et `wound_checks: split` (220 avec la 0.1.11, 221 avec la 0.1.10, 222 avec la 0.1.9, 224 avant).
 
 **Envoie :** le fichier `Spoiler`. En cas d'erreur, envoie le dernier fichier du dossier `logs`.
 
@@ -295,8 +295,8 @@ Règles :
 | C9 | La plume arrive avec son item, dans n'importe quel niveau | Le niveau |
 | C10 | Ferme le serveur pendant un niveau. Fais un check. Relance le serveur | Le check arrive-t-il ? |
 | C11 | Ferme le jeu, puis relance-le. Ta vraie sauvegarde ne change pas | Le niveau de ta vraie sauvegarde, avant et après |
-| C12 | Les 6 pièges, les améliorations et le DeathLink marchent | L'effet vu, ou « aucun effet » |
-| C13 | Une run complète va du premier check au goal. **Réussi** : 2 runs de 10 niveaux, avec les mods 0.1.3 et 0.1.6 | Les blocages |
+| C12 | Pièges (mod 0.1.23) : météo **réussie**. Téléportation, éternuement et musique accélérée : **défaut**, voir C56. Reste : éponge cachée, dragon têtu, améliorations et DeathLink | L'effet vu, ou « aucun effet » |
+| C13 | Une run complète va du premier check au goal. **Réussi** : 3 runs de 10 niveaux, avec les mods 0.1.3, 0.1.6, puis 0.1.14 à 0.1.19 | Les blocages |
 | C15 | « Bucket Refill » remplit le seau. **Réussi au début du niveau** (mod 0.1.2). Reste : pendant le lavage, quand le seau est à moitié vide | Le niveau de l'eau |
 | C16 | Le ventre de chaque dragon donne son check de toucher. **Réussi** pour les 3 dragons (mod 0.1.6 pour Conrad) | Rien |
 | C14 | Les 9 checks des prises partent, avec la main, l'éponge sèche et l'éponge mouillée. **Réussi avec le mod 0.1.1** : les 9 checks sont partis | La prise et l'outil |
@@ -310,9 +310,42 @@ Règles :
 | C24 | Conrad 1 : jette 2 branches avant le début du lavage, puis les 4 autres. Les 6 checks partent. **Réussi** (mod 0.1.5) : les 6 checks sont partis | Rien |
 | C25 | Niveau 12, dialogue du milieu, avec `adult_content: false` : Alexander parle de musique, pas du chevalet | Une phrase coupée ou bizarre |
 | C26 | Conrad 1 avec `adult_content: false` : au milieu, Conrad parle de ses griffes. À la fin, il parle d'une serviette. Essaie aussi les autres réponses | Une phrase ou un choix du jeu qui reste. Envoie le log |
-| C27 | Conrad 2 et Conrad 5 : fais entrer Conrad. Le log mesure la saleté du torse. **Fait pour Conrad 2** (torse 339). Reste Conrad 5 | Rien. Envoie le log |
-| C28 | Finis Conrad 4, Ryan 5 ou Conrad 5 sans une zone presque propre (liste à la fin de la section 7.2 du document). **Réussi pour Ryan 1** sans le ventre | La zone qui manquait, et si le niveau se finit |
+| C27 | Saleté du torse de Conrad. **Réussi** (mod 0.1.13) : Conrad 2 a 339 texels, Conrad 5 en a 0 ou 1 | Rien |
+| C28 | **Réussi** pour Ryan 1 sans le ventre et Alexander 2 avec le ventre seul. Remplacé par C42 | Rien |
 | C29 | Alexander 2 : enlève une botte et garde-la en main 3 secondes. Le check attend. Jette-la : le check part. Même test avec une branche de Conrad 1 | Un check qui part trop tôt, ou qui ne part pas |
 | C30 | **Plus nécessaire** : la run est finie. Run créée avant l'APWorld 0.1.9. Alexander 2 sans « Zone : Ventre » : frotte la tête 2 secondes avec l'éponge mouillée, puis chaque patte arrière. « Tête : propre » et « Pattes : propre » partent | Le check qui manque |
-| C31 | Finis le lavage d'un niveau sans une zone. Quand la barre est pleine, « Terminé » et « Dialogue de fin » sont jaunes | Le niveau et la zone qui manque. Envoie le log |
+| C31 | Finis le lavage d'un niveau sans une zone. **Réussi** (mod 0.1.14) avec Alexander 2, ventre seul : barre à 100,0 %, « Possibles maintenant : 2 » | Rien |
 | C32 | Conrad 4 et Ryan 4 avec `adult_content: false` : Conrad parle de musique à l'entrée, pas du chevalet. Les choix du repas avec Ryan sont neutres | Une phrase ou un choix du jeu qui reste. Envoie le log |
+| C33 | Connexion compressée. **Réussi** (mod 0.1.13) sur archipelago.gg : « Connection: compressed, TLS », sans avertissement | Rien |
+| C34 | Run créée avec l'APWorld 0.1.9, mod 0.1.12, Alexander 1 avec « Zone : Ventre » : frotte le ventre 2 secondes avec l'éponge mouillée. « Alexander 1 - Ventre : propre » part | Le check qui manque. Envoie le log |
+| C35 | Alexander 1 avec « Zone : Ventre » : lave la tache orange du flanc droit, entre la patte avant et la cuisse. « Ventre : propre » part | Le check qui manque. Envoie `dirt-data.txt` |
+| C36 | Zones sans tache. **Fait** avec la mesure du mod 0.1.13. Résultat dans la section 6.3 du document | Rien |
+| C37 | Ryan 2 avec le ventre et la queue seulement : « Dialogue du milieu » est jaune dès le début. Dans tous les niveaux, il devient jaune quand « BESOIN DE PARLER » apparaît | Un niveau où il reste gris. Envoie le log |
+| C38 | Bouton « Mesurer la saleté ». **Réussi** (mod 0.1.13) : 20 niveaux sur 20, aucun check envoyé | Rien |
+| C39 | Pendant un lavage, clique dans une autre fenêtre. Le jeu et la musique continuent | Une pause du jeu |
+| C40 | Pourcentage dans la barre « PROPRE ». **Réussi** (mod 0.1.14) : 95,0 % puis 100,0 % | Rien |
+| C41 | Conrad 5, route Ryan + Conrad, avec `adult_content: false` et « Zone : Tête » (mod 0.1.20 ou plus) : fais le dialogue du milieu, lave et rince tout ce que tu vois, puis attends 10 secondes. La barre arrive à 100 % | La barre bloquée avant 100 %. Envoie le log (ligne « Hidden dirt ») et `dirt-data.txt` |
+| C42 | Règle de fin. **Réussi** : Ryan 2 sans la tête (83,4 %), Alexander 4 sans le ventre (80,8 %), Ryan 1 sans la tête, le ventre et la queue (82,1 %) | Rien |
+| C43 | Conrad 1, « Toutes les branches jetées ». **Réussi** (mod 0.1.23) : le check part avec la sixième branche | Rien |
+| C44 | Conrad 2, 5 blessures. **Réussi** (mod 0.1.23) : un check pour chaque bandage, puis « Toutes les blessures soignées » avec le cinquième | Rien |
+| C45 | **Ouvert, pour la prochaine run** (le check est parti le 30 décembre, mais avec les pattes). Conrad 2 sans « Zone : Pattes » (mod 0.1.21 ou plus) : lave les hanches, au bord des cuisses arrière, puis la base de la queue. « Ventre : propre » part | Le check qui manque. Envoie le log et `dirt-data.txt` |
+| C46 | Alexander 2, « Toutes les bottes jetées ». **Réussi** (mod 0.1.23) : le check part avec la deuxième botte | Rien |
+| C47 | Conrad 1 : jette les 6 branches, puis lave doucement. Regarde la barre quand « BESOIN DE PARLER » apparaît | Envoie `dirt-data.txt` |
+| C48 | Marque « FINI » dans le menu des niveaux. **Réussi** (mod 0.1.17 ou plus) : visible, ne cache pas le texte | Rien |
+| C49 | Pourcentage de la barre après le dialogue de fin. Le log montre que la barre est cachée au bon moment (mod 0.1.23). Reste : confirmer à l'écran que le pourcentage disparaît aussi | Une capture, si le texte reste |
+| C50 | Menu des niveaux, en haut à droite : « Checks faits » et « Checks possibles maintenant ». Le titre du panneau en bas à gauche est complet, sur 2 lignes | Une capture, si un texte est coupé ou si un nombre est faux |
+| C51 | Menu F1 dans un niveau avec une route, par exemple Conrad 5 (mod 0.1.20) : le titre montre le nom complet du niveau | Une capture, si le titre est coupé |
+| C52 | Débordement de l'éponge. **Réussi** (mods 0.1.23 et 0.1.31) : les zones verrouillées restent à 0 point propre, et la barre ne saute plus | Rien |
+| C53 | Fin du lavage avec une zone verrouillée. **Réussi** (mod 0.1.23) dans 7 niveaux | Rien |
+| C54 | Objectif par version. **Réussi** (mod 0.1.31) : objectif envoyé au 13e niveau fini. Les 3 versions de Ryan 5 sont marquées « FINI ». Reste : après un « collect » d'un autre joueur qui complète l'objectif, le chat affiche « has completed their goal » tout de suite | Un nombre faux |
+| C55 | Gris plus foncé, mod 0.1.26. Lavage avec une zone verrouillée : cette zone est grise sur le dragon. Elle reprend sa couleur quand l'item arrive | Une capture et le log (ligne « Grey zones ») |
+| C56 | Pièges. **Réussi** (mods 0.1.25 à 0.1.31) : 5 téléportations sur 5 et 6 changements de musique sur 6 | Rien |
+| C57 | « Conrad - Sur le dos ». **Réussi** (mod 0.1.26 ou 0.1.27) | Rien |
+| C58 | `mount_unlock: split`, niveaux 10 à 15. **Réussi** (mod 0.1.31) : sans la gaine, le chevalet n'est pas dans la station. Quand le dernier item arrive pendant le niveau, il apparaît et il s'utilise (Conrad 5 et Alexander 4) | Rien |
+| C59 | Conrad 3. **Réussi** : une caisse avec l'item « Caisse », ouverte au pied-de-biche, avec son check (mod 0.1.28). Avec le chevalet et la gaine, le niveau se finit (mod 0.1.31) | Rien |
+| C60 | Ryan 5 sans « Zone : Tête ». **Réussi** (mod 0.1.28) : barre à 82,4 %, puis le niveau se finit | Rien |
+| C61 | Alexander 2, bottes jetées avant le lavage. **Réussi** : 1 botte avant et 1 pendant, les 3 checks partent (mod 0.1.30). Les 2 bottes avant : le mod compte 2 sur 2 dès le début du lavage (mod 0.1.31, checks déjà faits) | Rien |
+| C62 | Alexander 5 (route Ryan + Conrad). **Réussi** (mod 0.1.31) : « Dialogue du milieu » et « Dialogue de fin » partent | Rien |
+| C63 | APWorld 0.1.17, mod 0.1.32, avec les 3 options `per_level` : dans 2 niveaux différents, touche une partie, fais lever une patte, touche une prise et change la musique. Chaque check part dans chaque niveau. Dans Conrad 2, essaie aussi les positions, le cœur et le visage | Le log, surtout celui de Conrad 2 |
+| C64 | Mod 0.1.32, pièges : aucun ne part dans les 3 premières secondes du lavage. La météo d'un piège reste jusqu'au prochain piège Météo ou la fin du niveau. Après un redémarrage, elle est normale | Le log, si un piège part trop tôt ou si la météo ne reste pas |
+| C65 | Mod 0.1.32, run avec `adult_content: true` : dans le menu des niveaux, clique sur « Tester la scène 1 / 4 ». Va jusqu'au bout. Fais de même pour les 3 autres. F1 quitte une scène bloquée | Le log, dans tous les cas |

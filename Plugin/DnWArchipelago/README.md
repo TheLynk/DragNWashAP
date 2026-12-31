@@ -1,4 +1,4 @@
-# DnW Archipelago : mod client 0.1.10
+# DnW Archipelago : mod client 0.1.32
 
 Client Archipelago pour Drag'n Wash, pour le DnW Mod Loader. Contenu 18+.
 
@@ -19,9 +19,13 @@ Client Archipelago pour Drag'n Wash, pour le DnW Mod Loader. Contenu 18+.
 | Lire les messages | En bas à gauche de l'écran, lecture seule |
 | Voir le nombre de checks restants | En haut à droite de l'écran |
 | Voir le nom des checks restants | F1 pendant un niveau, liste de gauche. Jaune : possible maintenant |
+| Voir le pourcentage de propreté | Sur la barre « PROPRE » du jeu |
+| Mesurer la saleté (outil temporaire) | Menu Archipelago, bouton « Mesurer la saleté ». Le résultat est dans `dirt-data.txt`, dans le dossier du mod |
 
 - Un niveau quitté recommence à 0. Les checks envoyés restent faits.
 - Le mod n'écrit jamais dans la sauvegarde du jeu. La run est dans le dossier `Archipelago`, à côté des sauvegardes.
+- Les zones verrouillées du dragon sont grises pendant le lavage. Réglage : `GreyLockedZones`.
+- Le jeu continue de tourner quand sa fenêtre perd le focus. Réglage : `RunInBackground`.
 - Le réglage `Language` vaut `auto` : langue de DragNWashLocalization, sinon anglais.
 
 En cas de problème, envoie `archipelago-log.txt`. Il est dans le dossier du mod. Il ne contient pas le mot de passe, mais il contient l'adresse du serveur et les messages de la partie.

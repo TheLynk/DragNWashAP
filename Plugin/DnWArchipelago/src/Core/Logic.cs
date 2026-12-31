@@ -22,6 +22,9 @@ namespace DnWArchipelago.Core
         /// <summary>The level (case ID) whose bar is full in the game now, or 0. It can be finished, whatever the rules say.</summary>
         public int FullBarCase;
 
+        /// <summary>The level (case ID) where the game asks to talk now, or 0. The middle dialogue is possible, whatever the rules say.</summary>
+        public int TalkCase;
+
         public IList<LevelCase> Cases { get { return _cases; } }
 
         // ------------------------------------------------------------ items
@@ -115,8 +118,11 @@ namespace DnWArchipelago.Core
             int[] dirt;
             if (!GameData.Dirt.TryGetValue(c.Id, out dirt)) return Wash(c, c.NeededZones, missing);
             int have = 0;
-            for (int i = 0; i < dirt.Length; i++) if (dirt[i] > 0 && HasZone(GameData.BodyParts[i], c.Dragon)) have += dirt[i];
-            bool enough = 100 * have >= GameData.MiddleDirtPercent * dirt.Sum();
+            Zone hidden = GameData.HiddenZones(c.Id, Options.Adult);
+            for (int i = 0; i < dirt.Length; i++) if (dirt[i] > 0 && (hidden & GameData.BodyParts[i]) == 0 && HasZone(GameData.BodyParts[i], c.Dragon)) have += dirt[i];
+            int percent;
+            if (!GameData.MiddleDirtPercentTask.TryGetValue(c.Id, out percent)) percent = GameData.MiddleDirtPercent;
+            bool enough = 100 * have >= percent * dirt.Sum();
             return Wash(c, enough ? Zone.None : c.NeededZones, missing);
         }
 
@@ -133,10 +139,18 @@ namespace DnWArchipelago.Core
         {
             if (c.Level == GameData.MountLevel) return Need(missing, Item.Gate) & FullMount(c.Dragon, missing) & Trust(c.Dragon, 3, missing);
             if (c.Level == GameData.PicnicLevel) return Food(0, missing) & Food(1, missing) & Food(2, missing) & Food(3, missing);
-            // The game removes the last dirt itself while the player rinses, so the minor zones are not needed.
-            Zone free;
-            GameData.NotNeededToFinish.TryGetValue(c.Id, out free);
-            return Wash(c, c.Zones & ~free, missing) & Need(missing, Item.WaterGun);
+            // The game removes the last dirt itself while the player rinses, so the small zones are not needed.
+            int[] dirt;
+            bool enough = false;
+            if (GameData.Dirt.TryGetValue(c.Id, out dirt))
+            {
+                int have = 0;
+                for (int i = 0; i < dirt.Length; i++) if (dirt[i] > 0 && HasZone(GameData.BodyParts[i], c.Dragon)) have += dirt[i];
+                int percent;
+                if (!GameData.FinishDirtPercentSeen.TryGetValue(c.Id, out percent)) percent = GameData.FinishDirtPercent;
+                enough = 100 * have >= percent * dirt.Sum();
+            }
+            return Wash(c, enough ? Zone.None : c.Zones, missing) & Need(missing, Item.WaterGun);
         }
 
         /// <summary>True when the items allow this check, from any open level.</summary>
@@ -151,6 +165,7 @@ namespace DnWArchipelago.Core
         public bool CanDoIn(LevelCase c, long location, ICollection<long> missing = null)
         {
             if (c.Id == FullBarCase && (location == Loc.Case(c, Loc.Completed) || location == Loc.Case(c, Loc.Ending))) return true;
+            if (c.Id == TalkCase && location == Loc.Case(c, Loc.Middle)) return true;
             if (location < 30000) return Clean(location, false, missing);
             if (location < 40000) return CaseCheck(location, false, missing);
             return RunCheck(location, c, missing);
@@ -181,6 +196,13 @@ namespace DnWArchipelago.Core
                 case Loc.MountUsed: case Loc.MountUsed + 1:
                     return Need(missing, Item.Gate) & FullMount(c.Dragon, missing) & Trust(c.Dragon, 2, missing);
             }
+            if (offset == Loc.CaseMusic) return Need(missing, Item.Jukebox);
+            if (offset >= Loc.CaseOutlets && offset < Loc.CaseOutlets + 9)
+            {
+                int action = (offset - Loc.CaseOutlets) % 3;
+                return action == 0 || (action == 1 ? Need(missing, SpongeItem(c.Dragon)) : Soap(c.Dragon, missing));
+            }
+            if (offset >= Loc.CasePoses && offset < Loc.CaseMusic) return Need(missing, Item.Gate) & (offset != Loc.CaseFace || Need(missing, Item.WaterGun));
             if (c.Level == GameData.MountLevel) return Need(missing, AdultItem(Item.Stand, c.Dragon));
             if (c.Level == GameData.QuestionLevel) return HalfWash(c, missing);
             if (c.Level == GameData.PicnicLevel) return offset == Loc.Basket ? Need(missing, Item.Gate) : Food(offset - Loc.Foods, missing);
@@ -233,8 +255,6 @@ namespace DnWArchipelago.Core
             }
             if (location == Loc.Sit) return c.Dragon == Dragons.Alexander && c.AcceptsTouch;
             if (location >= Loc.Poses) return c.AcceptsTouch && GameData.HasPose(c.Dragon, (int)(location - Loc.Poses));
-            // Level 8 uses the two crates of the game, so the crates of Archipelago are not there.
-            if (location == Loc.Crates || location == Loc.Crates + 1) return c.Level != GameData.MountLevel;
             return true;
         }
     }

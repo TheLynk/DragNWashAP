@@ -1,7 +1,7 @@
 {
   "id": "dnwarchipelago",
   "name": "DnW Archipelago",
-  "version": "0.1.10",
+  "version": "0.1.32",
   "author": "TheLynk",
   "description": "Archipelago client for Drag'n Wash (18+).",
   "assembly": "DnWArchipelago.dll",

@@ -3,7 +3,7 @@
 Version du document : 30 décembre 2026
 Version du jeu testée : 2026.11.13
 Version du DnW Mod Loader testée : 11/04/2026 (317a98f0)
-Phase : APWorld 0.1.9 écrit (`APWorld/dragnwash`, Archipelago 0.6.8). Mod client 0.1.10 (`Plugin/DnWArchipelago`) : tests en jeu commencés.
+Phase : APWorld 0.1.17 écrit (`APWorld/dragnwash`, Archipelago 0.6.8). Mod client 0.1.32 (`Plugin/DnWArchipelago`) : tests en jeu commencés.
 
 Légende :
 
@@ -62,7 +62,7 @@ Le studio prépare une mise à jour de contenu. La liste des niveaux doit donc �
 Drag'n Wash:
   # Objectif
   goal: number_levels          # number_levels, any_romance, specific_romance, all_romances
-  levels_required: 10          # 1 à 15 (14 au maximum si adult_content est false)
+  levels_required: 10          # 1 à 22 (21 au maximum si adult_content est false). Chaque version de route compte
   specific_route: ryan         # ryan, conrad, ryan_conrad, alexander
 
   # Départ
@@ -86,8 +86,13 @@ Drag'n Wash:
   # Checks de position
   pose_checks: once            # once (7 checks), per_dragon (19 checks)
 
+  # Checks qui comptent de nouveau dans chaque niveau
+  reaction_checks: per_dragon  # per_dragon, per_level (toucher, positions, cœur, visage ; pose_checks est alors ignoré)
+  outlet_checks: once          # once (9 checks), per_level (9 par niveau)
+  music_checks: once           # once (1 check), per_level (1 par niveau)
+
   # Checks de tâches
-  wound_checks: single         # single (1 check), split (1 check par blessure, 5 checks)
+  wound_checks: split          # split (1 check par blessure, 5 checks, et 1 pour toutes), single (seulement 1 pour toutes)
   picnic_items: false          # false = aliments dans le panier, true = 4 items à recevoir
 
   # Contenu adulte
@@ -177,11 +182,12 @@ class DragNWashWorld(World):
 Règles :
 
 1. Un niveau compte quand le dragon part satisfait.
-2. Un niveau compte une seule fois.
+2. Une même version de niveau compte une seule fois, même si le joueur la recommence.
 3. Les niveaux 8 et 10 comptent aussi, quand ils sont présents.
-   - Deux versions de route du même niveau comptent une seule fois **[Décidé]**.
+   - Chaque version de route d'un niveau compte **[Décidé, 30 décembre 2026, demande du joueur]** (APWorld 0.1.14, mod 0.1.21). Avant, deux versions du même niveau comptaient une seule fois. Total : 22 niveaux avec le contenu adulte, 21 sans.
 4. Une fin compte au début de sa scène. Le joueur peut passer la scène.
 5. Une fin vue est enregistrée pour toujours.
+6. Un niveau coché par le serveur compte aussi, par exemple après le « collect » d'un autre joueur **[Décidé, 30 décembre 2026, réponse du joueur]** (mod 0.1.24). Le mod envoie l'objectif dès que le total est atteint. La fin de partie d'un autre joueur peut donc donner la victoire. Avant, le menu affichait « Objectif atteint ! », mais le mod n'envoyait rien avant la prochaine connexion.
 
 | Fin | Niveau de la scène | Route demandée |
 |---|---|---|
@@ -199,6 +205,15 @@ Règles :
 | Ryan | `ryan_romanced` (choix du bas, fin du niveau 10) | `ryan_sex_scene`, puis `finished_watching_ryan_sex_scene` | `SexScene1`, après le niveau 13 (confirmé) |
 | Conrad | `conrad_romanced` (choix du bas, après le 3e aliment du niveau 10) | `conrad_sex_scene` (mis pendant `Conrad_5_outro_conrad_romanced`), puis `finished_watching_conrad_sex_scene` (au retour en jeu) | `SexScene3`, après le niveau 14 (confirmé). Dialogues `Conrad_SexScene`, `Conrad_SexScene_Loop`, `Conrad_SexScene_Cum`. Après le niveau 15 : générique direct (`EndScene`) |
 | Conrad | ? | ? | **[À tester]** |
+
+**Scènes à débloquer (`adult_content: true` seulement) [Décidé, idée du joueur, 31 décembre 2026] :**
+
+- 4 nouveaux items, un par scène de fin. Avec l'item, la scène se lance depuis le menu Archipelago.
+- 8 nouveaux checks : pour chaque scène, un à la fin du dialogue et un à la fin de la scène.
+- Une scène vue après son niveau donne aussi ses 2 checks **[Proposé]**.
+- Noms **[Proposé]** : « Bonus Scene: Ryan » avec `censored_names: true`, « Romance Scene: Ryan » sans.
+- Une scène lancée depuis le menu ne compte pas pour les objectifs de romance **[Décidé, réponse du joueur]**. Une fin compte seulement après son niveau, sur la bonne route.
+- **[À tester]** (C65) : le mod 0.1.32 a un bouton temporaire, « Tester la scène ». Il lance une scène seule et écrit ses dialogues dans le log. Il n'envoie aucun check et ne compte pas pour l'objectif. Les noms des dialogues sont connus seulement pour Conrad.
 
 Après le niveau 15, le jeu charge la scène, puis le générique. Le mod doit revenir au menu Archipelago après la scène, sans forcer le générique. **[Proposé]**
 
@@ -258,11 +273,24 @@ Avec `split`, les checks de propreté par zone sont aussi séparés par patte. S
 | `mount_unlock` | Items | Effet |
 |---|---|---|
 | `single` | Support | Le support est complet. Le dragon peut l'utiliser |
-| `split` | Support + gaine | Le support seul se monte, mais le dragon ne peut pas l'utiliser. Il faut aussi la gaine |
+| `split` | Support + gaine | Il faut les 2 items du dragon. Avant, rien du support n'est visible ni utilisable **[Décidé, demande du joueur, 31 décembre]** Confirmé en jeu (mod 0.1.27) |
+
+**Niveau 8, Conrad 3 (mod 0.1.28) [Décidé, demande du joueur, 31 décembre ; confirmé en jeu, C59] :** ce niveau garde les 2 caisses du jeu, avec le support et la gaine dedans.
+
+| Le joueur a | Ce qu'il voit |
+|---|---|
+| Ni support, ni item « Caisse » | Aucune caisse |
+| Un item « Caisse », sans support | Une caisse fermée. Elle s'ouvre au pied-de-biche et donne son check. Son contenu reste caché et bloqué |
+| Le support, sans la gaine | La caisse du support, ouverte par le mod. La gaine reste cachée |
+| Le support et la gaine | Les 2 caisses, ouvertes par le mod |
+
+- Les caisses de l'item et celles du support sont les mêmes objets. Si une caisse sert aux deux, le joueur l'ouvre avec le pied-de-biche : il a le check et le contenu. Sans pied-de-biche, le mod l'ouvre, sans check. La caisse de l'item reste alors à ouvrir, ici ou dans un autre niveau.
+- « Conrad 3 - Support monté » demande seulement le support. Sans la gaine, le mod valide ce check quand le joueur prend le support, car le jeu ne peut peut-être pas finir le montage.
+- La logique de l'APWorld ne change pas : elle acceptait déjà les caisses dans tous les niveaux. Le compteur du mod les compte maintenant aussi dans Conrad 3.
 
 Dans le jeu normal, le support et la gaine arrivent dans deux caisses différentes. Dans Archipelago, les caisses ne les contiennent plus :
 
-- Quand le joueur reçoit « Support » ou « Gaine », l'objet apparaît **directement dans la station**, sans caisse.
+- Quand le joueur a le support complet (1 item avec `single`, 2 avec `split`), il apparaît **directement dans la station**, sans caisse. Avec le mod 0.1.27, il apparaît aussi pendant un niveau **[Confirmé en jeu, 2 fois]** (C58). Avant, il fallait relancer le niveau.
 - Si le joueur n'est pas dans un niveau, l'objet apparaît au prochain niveau.
 - Avec `per_dragon`, l'objet apparaît seulement dans les niveaux de ce dragon.
 
@@ -313,7 +341,7 @@ Il y a toujours assez de checks pour tous ces items (voir 6.5). Si cela change u
 Un seul item : **Seau rempli**. Il remplit le seau du joueur.
 
 - Le nombre d'items doit être égal au nombre de checks. Le remplissage ne peut donc pas disparaître.
-- Avec les réglages par défaut, il y en a **179** sur 222 checks (APWorld 0.1.9).
+- Avec les réglages par défaut, il y en a **184** sur 227 checks (APWorld 0.1.13).
 - Si le joueur n'a pas de seau, ou n'est pas dans un niveau, le remplissage attend le bon moment. **[Proposé]**
 - Le mod utilise un remplissage quand le seau est à moitié vide, ou moins. Le seau commence à 0,5, donc le premier part au début du niveau. Les autres attendent. **[Proposé, à tester]** Défaut du mod 0.1.1 : il attendait un seau presque vide, et il lisait aussi les autres seaux de la scène, qui restent à 0,5.
 
@@ -323,19 +351,28 @@ Il n'y a aucun piège par défaut (`trap_percentage: 0`). Le joueur choisit la p
 
 | Piège | Effet |
 |---|---|
-| Éternuement | Le dragon se salit un peu |
 | Éponge cachée | L'éponge disparaît, même de la main, puis revient |
-| Musique accélérée | La musique passe en accéléré |
+| Changement de musique | Une autre musique du jeu commence, et elle reste. Si la musique est arrêtée, elle démarre |
 | Dragon têtu | Le dragon refuse de bouger pendant un moment |
 | Téléportation | Le joueur arrive à un point au hasard, dans une liste de points sûrs |
-| Météo **[Proposé]** | La météo du niveau change au hasard pendant un moment : pluie, nuit, etc. |
+| Météo **[Décidé]** | La météo du niveau change au hasard : pluie, nuit, etc. Elle reste |
 
 | Réglage | Valeur [Décidé] |
 |---|---|
-| Durée : éponge cachée, musique accélérée, dragon têtu | 10 secondes |
-| Éternuement | 10 % de saleté en plus, une seule fois |
-| Téléportation | Immédiate |
-| Météo | 10 secondes, puis retour à la météo du niveau **[Proposé]** |
+| Durée : éponge cachée, dragon têtu | 10 secondes |
+| Téléportation | Immédiate, à 4 mètres ou plus du joueur **[Confirmé en jeu]** |
+| Météo | Jusqu'au prochain piège Météo, la fin du niveau ou son redémarrage (mod 0.1.32) **[À tester]** (C64) |
+| Délai au début | 3 secondes après le début du lavage (mod 0.1.32) **[À tester]** (C64) |
+
+**Changements du 30 décembre 2026 [Décidé, demande du joueur]** (APWorld 0.1.15, mod 0.1.25) :
+
+- Le piège Éternuement est retiré. Son ID, 801, ne sert plus. Avec une ancienne run, le mod l'ignore.
+- La musique accélérée n'avait pas d'effet. Le changement de musique la remplace, avec le même ID (803). Le mod arrête puis relance la musique avec `MusicManager.SetMusicEnabled()`, et le jeu prend un autre morceau. Le mod PartyTime de KrazenLabs a montré que cette méthode marche. Ce mod n'a pas de licence : aucun code n'est repris.
+- La plupart des téléportations n'avaient pas d'effet. Cause probable : le mod notait les points sûrs seulement pendant le lavage. La liste était donc vide ou très courte au moment du piège. Maintenant, il les note dès le début du niveau, là où le joueur a marché.
+- Un piège qui n'est pas possible tout de suite attend. Il n'est plus perdu.
+- **Vu dans le log du 31 décembre (mod 0.1.25) :** 2 téléportations sur 2 ont déplacé le joueur, de 5,3 et 6,4 mètres. 1 changement de musique sur 1 a lancé un autre morceau.
+
+**Changements du 31 décembre 2026 [Décidé, demande du joueur]** (mod 0.1.32) : les pièges attendaient déjà le lavage, mais ils partaient 0 ou 1 seconde après son début. Maintenant, ils attendent 3 secondes de plus. Un piège reçu avant n'est pas perdu. La météo d'un piège ne s'arrête plus après 10 secondes.
 
 ---
 
@@ -348,18 +385,24 @@ Il n'y a aucun piège par défaut (`trap_percentage: 0`). Le joueur choisit la p
 | Niveau lancé, par exemple « Ryan 1 - Lancé » | 15 |
 | Niveau terminé | 15 |
 | Étapes de dialogue, avec `dialogue_checks: steps` | 42 |
-| Niveau 2 : chaque branche jetée | 6 |
-| Niveau 5 : toutes les blessures soignées (`wound_checks: single`) | 1 |
-| Niveau 6 : chaque botte jetée | 2 |
+| Niveau 2 : chaque branche jetée, puis toutes les branches | 7 |
+| Niveau 5 : chaque blessure soignée, puis toutes les blessures (`wound_checks: split`) | 6 |
+| Niveau 6 : chaque botte jetée, puis toutes les bottes | 3 |
 | Niveau 8 : support monté | 1 |
 | Caisses ouvertes, une fois chacune dans la run | 2 |
 | Niveau 9 : toutes les questions posées | 1 |
 | Niveau 10 : panier, œuf, jambon, raisin, melon | 5 |
-| **Total, une seule version par niveau** | **90** |
+| **Total, une seule version par niveau** | **97** |
 
 Les 7 cases de route en plus (8.3) ajoutent 35 checks avec `steps` : lancé, terminé et 3 dialogues par case. Elles en ajoutent 21 avec `simple`.
 
-**Option `wound_checks` [Décidé] :** `single` (défaut) donne 1 check « All Wounds Bandaged ». `split` donne 1 check par blessure, comme les branches : 5 checks, soit 4 de plus. Les totaux de ce document utilisent `single`.
+**Option `wound_checks` [Décidé, changé le 30 décembre 2026, demande du joueur] :** `split` est maintenant le défaut. Il donne 1 check par blessure (5) et « All Wounds Bandaged ». `single` donne seulement « All Wounds Bandaged ». L'item demandé est la Trousse de soins (First Aid Kit). Les logs montrent 5 blessures : le compteur passe de 1 à 0 par pas de 0,2, quand un bandage est posé.
+
+**Toutes les branches de Conrad 1 (APWorld 0.1.12, mod 0.1.15) [Décidé, demande du joueur] :** « All Sticks Thrown Away » part avec la sixième branche. Il s'ajoute aux 6 checks des branches. Il demande la Poubelle.
+
+**Toutes les bottes d'Alexander 2 (mêmes versions) [Décidé, demande du joueur] :** « All Boots Thrown Away » part avec la deuxième botte. Il s'ajoute aux 2 checks des bottes. Il demande la Poubelle.
+
+**Bottes jetées avant le lavage (mod 0.1.30) [Confirmé en jeu] (C61) :** le jeu donne le nombre de bottes seulement à partir du lavage. Si le joueur jette les 2 bottes avant, le jeu donne 0 dès la première lecture. Le mod prenait ce 0 pour une valeur absente, et aucun check ne partait (vu avec les mods 0.1.6 et 0.1.28). Maintenant, si le joueur a la Poubelle, le mod accepte ce 0 quand il a vu une botte quitter la main, ou après 3 secondes de lavage. Les branches de Conrad 1 et les blessures de Conrad 2 n'ont pas ce défaut.
 
 **Niveau 10 vu en jeu :** pas de lavage (`LevelEvaluatorNone`). Le panier lance le dialogue `Ryan_grab_basket`. Il y a 4 aliments, donnés dans n'importe quel ordre : œuf (`Ryan_egg`), melon (`Ryan_melon`), raisin (`Ryan_grapes`), jambon (`Ryan_ham`). Le jeu lance le bark « Player put egg » pour chaque aliment. Les 5 checks prévus sont donc justes. Ryan peut aussi être excité jusqu'au bout dans ce niveau (animation `Ryan-rollover-Loop.edging`) : le check adulte « Special Finish » du niveau 10 existe bien.
 
@@ -442,6 +485,8 @@ Noms d'animation lus par DnW AP Probe (Ryan 2). Couche « Base Layer » de l'Ani
 | Queue levée | `root|conrad_pose-tailraise_enter`, puis `_loop`, puis `_exit` |
 | Sur le dos | `root|conrad-rollover`, puis `-rollover-idle`, puis `-rollover-exit` |
 | Tête baissée | Aucune (confirmé) |
+
+**« Sur le dos » de Conrad (mod 0.1.26) [Confirmé en jeu] :** Conrad 4 route Conrad, mod 0.1.25 : Conrad était sur le dos, mais le check n'est pas parti. Le mod attendait le bark `rollover`, vu seulement chez Ryan. Le nom du bark de Conrad n'est pas connu. Le mod lit donc aussi l'animation : un nom avec `rollover`, sauf la sortie, valide la position. Cette règle marche dans tous les niveaux de Ryan et de Conrad. Le log note maintenant chaque nouveau bark (ligne « Bark »).
 
 **Attention à gauche et droite.** Les noms ne suivent pas toujours le côté touché. Exemple vu : toucher la patte avant gauche de Conrad lance `conrad_pawraise-fr`. Chez Ryan, une réaction de la jambe droite lance `Dragon-LeftBack-Lift`. DnW AP Probe 0.1.2 mesure quelle patte monte vraiment. Le mod suivra cette mesure, pas le nom. **[À tester]**
 
@@ -535,6 +580,22 @@ Le check du cœur part quand l'animation commence, pas au premier contact.
 - Main, éponge sèche et éponge mouillée : confirmées sur les 3 prises (test C14, mod 0.1.1).
 - Les noms anglais des 3 prises sont **[Décidé]**.
 
+**Checks par niveau [Décidé, demande du joueur, 31 décembre 2026]** (APWorld 0.1.17, mod 0.1.32) **[À tester]** (C63). Trois options séparées. Le défaut garde le fonctionnement d'avant. Avec `per_level`, ces checks remplacent ceux de la run ou du dragon. Chaque version de route compte, comme pour l'objectif.
+
+| Option | Checks par niveau | Ajout, `adult_content: true` | Ajout, `false` |
+|---|---|---|---|
+| `reaction_checks` | 7 parties touchées, 6 ou 7 positions, cœur, visage arrosé | +284 | +284 |
+| `outlet_checks` | 3 prises × main, éponge sèche, éponge mouillée | +189 | +180 |
+| `music_checks` | Musique changée | +21 | +20 |
+| Les trois | | +494 | +484 |
+
+- L'ajout est calculé avec les options par défaut (`pose_checks: once`).
+- Conrad 3 n'a pas de check de toucher ni de position. Il a les prises et la musique.
+- Ryan 4 n'a pas le visage arrosé.
+- Conrad 2 a seulement les 7 parties touchées. Les positions de Conrad blessé ne sont pas confirmées **[À tester]**.
+- Les checks intimes restent par dragon.
+- Logique : le niveau ouvert, et les mêmes outils qu'avant. Les éponges sont celles du dragon du niveau.
+
 ### 6.3 Checks de propreté
 
 | Mode | Exemple |
@@ -573,7 +634,7 @@ Zones qui donnent des checks (`data.py`). Test A1 du 29 décembre 2026, sonde 0.
 |---|---|---|
 | 1 | Queue 329, pattes avant 1809 / 1871, pattes arrière 3035 / 3170 | Tête 5, ventre 2 |
 | 2 | Tête 333, queue 334, pattes avant 130 / 161, patte arrière gauche 151 | |
-| 3 | Tête 7, ventre 29, queue 37, pattes avant 13 / 11, patte arrière gauche 17 | |
+| 3 | Tête 7, queue 37, pattes avant 13 / 11, patte arrière gauche 17 | Ventre 29, dont 18 sur le flanc droit **[À décider]** |
 | 4 | Tête 203, ventre 541, queue 81, pattes avant 61 / 62, pattes arrière 97 / 94 | |
 | 5 | Tête 2459, ventre 215, queue 1583, pattes avant 396 / 327, pattes arrière 466 / 273 | |
 | 6 | Ventre 1404 (log du 30 décembre 2026) | Tête 2, pattes arrière 54 / 77 : saleté invisible pour le joueur |
@@ -588,6 +649,33 @@ Zones qui donnent des checks (`data.py`). Test A1 du 29 décembre 2026, sonde 0.
 
 **Alexander 2, tête et pattes (mod 0.1.9) :** ces 2 checks existent, mais le joueur ne voit rien à laver. Sans l'item du ventre, il ne pouvait pas les faire, alors que la logique les disait possibles. Le mod envoie maintenant le check quand l'éponge mouillée frotte la zone environ 1 seconde (chaque patte arrière pour les pattes). L'item de la zone reste demandé. **[À tester]** L'APWorld 0.1.9 ne crée plus ces 2 checks **[Décidé, 30 décembre 2026]**. Avec `paw_unlock: split`, il retire 3 checks (tête et 2 pattes arrière). La logique garde les pattes pour finir le niveau. Les identifiants restent réservés : une run créée avant garde ses checks. Dans la run du 30 décembre, les checks de nettoyage des autres niveaux finis sont tous partis. Conrad 5 et Alexander 5 restent **[À tester]**.
 
+**Mesure complète des 20 cases avec lavage (mod 0.1.13, 30 décembre 2026) :** la saleté de chaque case est la même que dans le tableau. La mesure donne aussi la force (0 à 255), la surface et la place de chaque tache.
+
+**Alexander 1, ventre [À décider] :** « Alexander 1 - Belly Clean » n'est plus créé depuis l'APWorld 0.1.10, car le joueur ne voyait aucune tache. La mesure montre pourtant une vraie tache sur le **flanc droit** (18 texels, os `spine_02.x`, force 255), entre la patte avant et la cuisse. Elle est aussi forte que celle de l'épaule droite. Les 11 autres texels sont sur la zone intime. Dans une run créée avant, le check part quand le flanc est propre, ou quand l'éponge mouillée frotte le ventre environ 1 seconde.
+
+**Conrad 5, route Ryan + Conrad, avec `adult_content: false` (APWorld 0.1.11, mod 0.1.14) [Décidé, demande du joueur : aucun check sans vraie tache] :** toute la saleté du ventre (1614 texels) est sur la zone intime, que le mod cache. « Belly Clean » n'est donc plus créé. Le niveau demande toujours l'item du ventre, car la barre compte cette saleté. Dans une run avec la 0.1.19, la barre est montée à 50,5 % avec les pattes et la zone cachée, sans « Zone : Tête ». Calcul : avec la tête, elle arrive à 82 % environ, et la limite du jeu est à 80 %. C'est trop juste. Le mod 0.1.20 aide donc le joueur **[Proposé]** : quand le dialogue du milieu est fait, que la logique permet de finir et que toutes les autres zones ouvertes sont propres, il attend 10 secondes. Si la barre ne se remplit pas seule, il lance le nettoyage instantané du jeu. **[À tester]** (C41)
+
+**Saleté intime avec `adult_content: false` (mod 0.1.14) :** elle ne compte plus pour le check du ventre, si le ventre a une autre tache. Cela concerne Alexander 1 (11 texels), Ryan 2 (53) et Alexander 5 (86).
+
+**Tache au bord d'une zone verrouillée (mod 0.1.15) :** dans Conrad 2, la saleté du ventre (215 texels) n'est pas sous le ventre. Elle est sur les hanches et à la base de la queue. 94 texels font partie de la tache de la cuisse gauche, et 45 de la tache de la cuisse droite. Sans l'item des pattes, le mod refusait l'éponge sur ces cuisses. Le ventre restait donc à 89 texels propres sur 215, et « Belly Clean » ne partait pas. Le mod 0.1.15 change 3 choses, seulement quand une zone du niveau est verrouillée :
+
+1. L'éponge marche aussi à moins de 12 cm d'une zone ouverte.
+2. Une zone est propre à 60 % de saleté enlevée, au lieu de 80 %.
+3. Si le joueur frotte la zone environ 4 secondes et que rien ne part plus, la zone compte comme propre. Il faut au moins un tiers de la zone propre.
+
+**Pas de débordement sur une zone verrouillée (mod 0.1.21) [Décidé, 30 décembre 2026, demande du joueur] :** l'éponge du jeu peint aussi autour du point touché. Le joueur a donc fini Ryan 5 sans « Zone : Tête » : tête lavée à 412 points sur 887, barre à 92,5 % avant le rinçage. Avant la 0.1.15, le débordement existait déjà, avec la seule taille de l'éponge (Conrad 2 : patte avant droite lavée à 255 points sur 327 sans l'item).
+
+- Après chaque passage de l'éponge, le mod remet les zones verrouillées dans leur premier état : sales et sans savon. Il écrit pour cela dans `_CleaningMask` et `_RinsingMask`.
+- L'éponge marche toujours à moins de 12 cm d'une zone ouverte. Le joueur peut donc laver toute la zone ouverte, jusqu'au bord. « Conrad 2 - Belly Clean » reste possible sans les pattes.
+- Avant la première écriture, le mod peint une image de contrôle et la compare avec la carte des zones. Si elle est fausse, il n'écrit rien et le log le dit.
+- Le mod n'écrit plus quand la barre est pleine. Le jeu peut donc effacer le reste de la saleté à la fin du niveau.
+
+**[À tester]** (test C45)
+
+**Règle pour les zones sans tache visible :** elles ne donnent pas de check et n'aident pas à ouvrir le dialogue du milieu.
+
+**Autres petites zones, confirmées par la mesure :** tête d'Alexander 1 (cou, force 228), ventre et patte avant gauche d'Alexander 3 (bord d'une grande tache du cou et de l'épaule, force 229 et 247). Toutes les zones de Conrad 5 et d'Alexander 5 ont une tache forte (force 255). Leurs checks restent.
+
 Les nombres sont les texels sales au début du niveau. Le ventre contient la saleté intime (règle 9).
 
 **Torse de Conrad :** les os `c_spline_01.x` et `c_spline_02.x` sont le torse de Conrad, entre le bassin et le cou. Confirmé par leur position dans le log du 30 décembre. Le mod les rangeait dans la queue. Un toucher du ventre comptait donc souvent comme un toucher de la queue.
@@ -597,7 +685,7 @@ Les nombres sont les texels sales au début du niveau. Le ventre contient la sal
 - **Suite :** le mod 0.1.6 écrit dans son log la saleté du torse, de la queue seule et du ventre. Conrad 1 : torse 0, queue seule 334, ventre 0. Ce niveau est donc correct. Conrad 2 (log du 30 décembre) : torse **339**, queue seule 1244, ventre 215. Au niveau 5, 21 % de la « queue » est donc en fait le torse. Conrad 4 : 0 partout. Reste le niveau 14 **[À tester]**. Ces nombres serviront à choisir si le torse doit passer dans la zone « ventre ».
 
 - Le niveau 11 a la même saleté sur les 3 routes. Le niveau 12 aussi : sa fusion en une case est confirmée.
-- Total des zones : **55** avec `paw_unlock: grouped`, **90** avec `split`.
+- Total des zones : **54** avec `paw_unlock: grouped`, **89** avec `split`. Avec `adult_content: false` : 53 et 88.
 
 ### 6.4 Checks adultes (`adult_content: true`)
 
@@ -660,7 +748,7 @@ Les totaux de ce document utilisent `unified`. Avec `individual`, ajoute 12 loca
 
 ### 6.5 Minimum et maximum
 
-Recalculé le 30 décembre 2026 (APWorld 0.1.9), avec les cases de route. Les tests de l'APWorld vérifient les minimums, et les maximums à 5 %.
+Recalculé le 30 décembre 2026 (APWorld 0.1.13), avec les cases de route. Les tests de l'APWorld vérifient les minimums, et les maximums à 5 %.
 
 Règle de comptage **[Décidé]** : une version de route a ses propres checks « lancé », « terminé », dialogues, propreté, finition et support. Les positions et le toucher comptent une fois par run (6.2).
 
@@ -670,24 +758,26 @@ Règle de comptage **[Décidé]** : une version de route a ses propres checks «
 |---|---|---|---|---|
 | Lancé + terminé (22 ou 21 cases) | 44 | 42 | 44 | 42 |
 | Dialogues (`simple` / `steps`) | 22 | 21 | 63 | 61 |
-| Tâches (max. : `wound_checks: split`) | 18 | 17 | 22 | 21 |
+| Tâches (max. : `wound_checks: split`) | 20 | 19 | 25 | 24 |
 | Positions, avec « Make Alexander Sit » | 8 | 8 | 20 | 20 |
 | Toucher | 21 | 21 | 21 | 21 |
 | Cœur, musique, portail | 5 | 5 | 5 | 5 |
 | Visage arrosé (3), prises (9), plume (1) | 13 | 13 | 13 | 13 |
 | Checks adultes (max. : `intimate_checks: individual`) | 36 | 0 | 48 | 0 |
 | Propreté, 20 cases avec lavage, mode `global` | 20 | 20 | 2000 | 2000 |
-| **Total** | **187** | **147** | **2236** | **2183** |
+| **Total** | **189** | **149** | **2239** | **2186** |
 
 | Autres totaux | `true` | `false` |
 |---|---|---|
-| Options par défaut | 263 | 222 |
-| Maximum `global`, limite de l'hôte à 5 % | 636 | 583 |
-| Maximum `zones_percent` à 1 % | 9236 | 9183 |
-| Maximum `zones_percent`, limite de l'hôte à 5 % | 2036 | 1983 |
+| Options par défaut | 269 | 227 |
+| Maximum `global`, limite de l'hôte à 5 % | 639 | 586 |
+| Maximum `zones_percent` à 1 % | 9139 | 8986 |
+| Maximum `zones_percent`, limite de l'hôte à 5 % | 2019 | 1946 |
 
-- Minimum : `dialogue_checks: simple`, `pose_checks: once`, `clean_checks: global`, `clean_percent_step: 100`.
+- Minimum : `dialogue_checks: simple`, `pose_checks: once`, `wound_checks: single`, `clean_checks: global`, `clean_percent_step: 100`.
 - Les totaux avec des zones utilisent la table de 6.3 (test A1 fait).
+
+Avec `reaction_checks`, `outlet_checks` et `music_checks` sur `per_level` (APWorld 0.1.17), les options par défaut donnent **763** checks avec le contenu adulte, et **711** sans. Le maximum à 5 % passe à 2501 et 2418. Il y a seulement plus de remplissage, donc toujours assez de place.
 
 **Items**
 
@@ -706,7 +796,7 @@ Règle de comptage **[Décidé]** : une version de route a ses propres checks «
 
 | | `adult_content: true` | `adult_content: false` |
 |---|---|---|
-| Moins de locations, plus d'items | 187 − 106 = **81** | 147 − 90 = **57** |
+| Moins de locations, plus d'items | 189 − 106 = **83** | 149 − 90 = **59** |
 
 Il y a donc toujours assez de locations. Aucune combinaison n'oblige à retirer des améliorations.
 
@@ -788,17 +878,36 @@ Donc **[Décidé]** :
 
 **Règle de la moitié du lavage [Décidé] (APWorld 0.1.5, mod 0.1.4) :**
 
-- Le jeu ouvre le dialogue du milieu à 50 % de la barre.
-- La logique demande des zones qui contiennent au moins **65 %** de la saleté du niveau **[Proposé]**. Les mesures sont dans le tableau de 6.3.
+- Le jeu ouvre le dialogue du milieu à 50 % de la barre, dans un niveau sans tâche.
+- **Conrad 2 et Alexander 2 (APWorld 0.1.12, mod 0.1.15) :** la tâche du niveau donne 25 % et le lavage 75 %. Quand les 5 bandages ou les 2 bottes sont faits, le dialogue s'ouvre donc à **33,3 %** de la barre. Confirmé en jeu : Conrad 2 l'ouvre entre 33,1 % et 34,1 % (30 décembre). La logique demande 38 % dans ces 2 niveaux.
+- Conrad 2 avec le ventre et la queue n'est plus accepté (APWorld 0.1.14). Ces 2 zones contiennent 30,9 % de la saleté. La barre arrivait à 38,8 % seulement avec le débordement.
+- **[À tester]** Conrad 1 a peut-être la même règle avec les branches. La logique garde 53 % pour ce niveau.
+- La barre du jeu suit la **force** de la saleté, pas seulement le nombre de texels. Exemple : les pattes de Ryan 3 ont 52,9 % des texels, mais 60,4 % de la force. Le log montre une barre à 60,3 %.
+- La logique demande des zones qui contiennent au moins **53 %** de la force de la saleté du niveau (APWorld 0.1.13, mod 0.1.16, 55 % avant) **[Proposé]**. Les relevés d'une seconde confirment la limite de 50 % : Ryan 1 entre 34,2 et 50,5 %, Ryan 2 entre 49,5 et 57,6 %, Conrad 5 entre 45,6 et 52,1 %. Près de 50 %, la barre du jeu et ce calcul ont au plus 3 points d'écart dans les logs, quand les zones sont propres.
+- Une combinaison plus basse est acceptée, car le joueur l'a vue en jeu : Ryan 2 avec le ventre et la queue (53,6 %, barre à environ 52 %).
+- Ces combinaisons restent refusées, car elles sont trop près de 50 % : Ryan 2 avec la tête, la queue et les pattes (52,0 %), Alexander 3 avec la tête (52,5 %), Conrad 4 avec la tête (52,9 %). Sont maintenant acceptées : Conrad 5 routes Ryan et Conrad avec les pattes (53,7 %) et Alexander 5 avec le ventre et les pattes (54,6 %). **[À tester]**
+- **Compteur en direct (mod 0.1.12) :** quand le jeu affiche « BESOIN DE PARLER », le mod compte le dialogue du milieu comme possible, dans tous les niveaux. Il écrit « The dragon wants to talk » dans le log, avec les zones propres.
 - Raison de la marge : le joueur ne nettoie pas une zone à 100 %. Au niveau 3, la barre était à 45 % quand la mesure donnait environ 52 %.
 - Exemple, Ryan 2 : ventre et pattes suffisent (75 %).
 - Tous les niveaux avec lavage sont mesurés : 5 et 7 avec le mod 0.1.3, 6 avec le log du 30 décembre 2026. Au niveau 6, le ventre suffit pour le dialogue du milieu (91 %).
 - Les paliers de propreté globale demandent toujours toutes les zones sales, même les zones presque propres.
-- La fin du niveau ne demande pas les zones presque propres (APWorld 0.1.7, mod 0.1.8). Cela change 4 niveaux : Ryan 1 (tête, ventre), Conrad 4 (pattes arrière), Ryan 5 (ventre) et Conrad 5, route Ryan + Conrad (queue, patte avant droite). Ces zones ont au plus 0,4 % de la saleté du niveau. Confirmé par le joueur pour Ryan 1. Les autres niveaux sont **[À tester]**.
-- **Alexander 1 (APWorld 0.1.8, mod 0.1.9) :** le ventre n'est plus demandé pour finir. Confirmé par le log du 30 décembre : sans l'item du ventre, laver les zones voisines nettoie le ventre à 77 %. Le jeu efface le reste pendant le rinçage : la barre passe de 89,8 % à 100 %.
-- **Alexander 2 (mêmes versions) :** la tête n'est plus demandée pour finir (0,1 % de la saleté).
-- **Condition de fin du jeu :** le jeu a un seuil d'effacement (`allCleanThreshold`, `lazyCleaned`). Sa valeur n'est pas connue. Des barres de 86 à 99 % sont passées à 100 %. Des barres de 70 à 73 % (Ryan 2, Conrad 1) ne sont pas passées à 100 %. Les autres niveaux gardent donc la règle stricte, pour ne pas créer une run impossible. Le mod 0.1.9 écrit ce seuil dans son log (ligne « Bar full »). **[À tester]**
+- **Règle de fin, la même pour tous les niveaux (APWorld 0.1.13, mod 0.1.16) [Proposé] :** quand il n'y a plus de savon, le jeu efface la saleté qui reste, s'il en reste 20 % ou moins. La barre doit donc arriver à **80 %**. Cela va avec la limite du jeu `allCleanThreshold` (0,2). Le sens de `lazyCleaned` (0,3) n'est pas connu.
+- **Relevés, barre juste avant la fin :** Ryan 2 sans la tête 83,4 %, Alexander 1 sans le ventre environ 90 %, Alexander 2 avec le ventre seul 95,1 %, Ryan 1 95,6 % et 96,6 %. La barre passe à 100 % quand le savon arrive à 0.
+- **Cas contraire :** aucun relevé ne montre une barre au-dessus de 80 %, sans savon, qui reste bloquée. Conrad 2 reste à 38,8 % puis, dans un autre lavage, à 74,9 % avec presque plus de savon (0,03 %). C'est normal sous 80 %. Aucun relevé n'existe entre 75 % et 83 %.
+- **Logique :** les zones ouvertes doivent contenir au moins **83 %** de la force de la saleté du niveau. La marge est de 3 points, car le joueur ne lave pas chaque zone à 100 %.
+- **Zones qui ne sont pas demandées pour finir** (`paw_unlock: grouped`) : Ryan 1 tête, ventre et queue (2,6 % ensemble), Alexander 1 tête (5,6 %), Ryan 2 tête (16,3 %) **ou** queue (5,6 %), Conrad 2 ventre (3,2 %), Alexander 2 tête et pattes (6,0 %), Alexander 3 ventre (3,6 %), Alexander 4 pattes (15,2 %) **ou** ventre (14,9 %), Ryan 5 ventre (0,1 %), Conrad 5 routes Ryan et Conrad queue (4,6 %), Conrad 5 route Ryan + Conrad pattes et queue (3,7 %), Alexander 5 tête (6,9 %).
+- Avec `paw_unlock: split`, une ou plusieurs pattes peuvent aussi manquer, si toutes les zones qui manquent contiennent 17 % ou moins ensemble.
+- Conrad 1 et Ryan 3 demandent toutes leurs zones. Conrad 4 demande la tête et les pattes avant.
+- **Plus d'exception (APWorld 0.1.14, mod 0.1.21) :** l'éponge ne déborde plus sur une zone verrouillée. Alexander 1 demande de nouveau le ventre (24 % de la saleté) pour finir.
+- **Ryan 5 sans la tête, les 3 versions (APWorld 0.1.16, mod 0.1.29) [Confirmé en jeu, 31 décembre] :** le calcul donnait 79,1 % pour les 2 pattes avant. La barre du jeu montre **82,4 %** avec le mod 0.1.28, la tête à 0 point propre sur 887 et les pattes à 100 %. Ce n'est donc pas un débordement : le calcul comptait trop de saleté sur la tête. Après le rinçage, la barre passe de 82,4 % à 100 % et le niveau se finit sans cet item. La table utilise maintenant la valeur de la barre (tête 473 au lieu de 585), et la limite de Ryan 5 est 82 %, car la valeur est exacte.
+- Les autres niveaux gardent la limite de 83 %. Dans le même log, la barre et le calcul ont au plus 0,2 point d'écart pour Ryan 2, Ryan 3 et Conrad 4, avec des zones entières.
+- **[À tester]** Alexander 4 sans les pattes ou sans le ventre (test C42).
+- Le mod 0.1.15 écrit la barre lue juste avant la fin dans la ligne « Bar full ». Il écrit aussi la barre quand elle change de 1 point.
 - **Run finie le 30 décembre (mod 0.1.6, goal atteint) :** Conrad 4 (3 routes), Ryan 5 (route Ryan) et Alexander 2 se finissent, mais le joueur avait tous les items de zone utiles. La règle sans les zones presque propres reste donc **[À tester]** pour ces niveaux. Dernières barres lues avant 100 % : 95,6 % (Conrad 2), 96,7 % (Ryan 2), 96,8 % (Alexander 2), 99,2 % (Ryan 5).
+- **Deuxième run finie le 30 décembre (APWorld 0.1.9, mods 0.1.14 à 0.1.19, goal atteint à 10 niveaux) :** nouvelles barres lues juste avant 100 %, sans « Zone : Tête » : Ryan 5 route Ryan 92,5 %, Ryan 5 route Ryan + Conrad 93,8 %. La tête a débordé dans les deux cas. Aucun cas contraire à la limite de 80 %. Toujours aucun relevé entre 75 % et 83 %. Conrad 5 route Ryan + Conrad n'a pas été relancé avec la tête : l'aide du mod 0.1.20 et le blocage du débordement du mod 0.1.21 restent **[À tester]**.
+- **Troisième run, 30 décembre (APWorld 0.1.14, mod 0.1.23) :** 9 niveaux finis, tous avec une zone verrouillée au début ou au moment de la fin, sauf Conrad 1 et Ryan 3. Barres lues juste avant 100 % : Alexander 4 80,8 % (sans le ventre), Ryan 1 82,1 % (sans la tête, le ventre et la queue), Conrad 2 84,0 % (sans le ventre), Ryan 5 85,4 %, 86,8 % et 89,8 %, Conrad 1 87,2 %, Alexander 3 89,6 % (sans le ventre), Ryan 3 94,6 %. La limite de 80 % du jeu est donc confirmée. Avec la table de la section 6.3, une limite de 81 % à la place de 83 % n'ouvre aucun groupe de zones en plus : la logique reste à 83 %.
+- **Blocage du débordement, confirmé (mod 0.1.23) :** les zones verrouillées restent à 0 point propre dans tous les lavages, jusqu'à la fin du niveau. **Défaut vu :** la barre du jeu compte le débordement pendant un court moment. Elle monte puis redescend, de 34 points au maximum (Ryan 2 : 84,9 % puis 50,8 %). Le dialogue du milieu peut donc s'ouvrir trop tôt. Correction du mod 0.1.24 : le mod remet la saleté juste avant la mesure du jeu. Le joueur a confirmé que la barre monte et descend sans arrêt. Le mod 0.1.25 ajoute donc une protection sur la valeur elle-même : près d'une zone verrouillée, la barre monte seulement quand la nouvelle valeur reste 1 seconde. Elle descend tout de suite. Les checks et le dialogue du milieu utilisent cette valeur. **[À tester]** (C52)
+- **Quatrième run, 31 décembre (APWorld 0.1.15, mods 0.1.25 à 0.1.31, objectif atteint avec 13 niveaux) :** aucune ligne d'erreur dans les logs. Barres lues juste avant 100 %, avec une zone sale verrouillée : Alexander 4 80,2 % et Alexander 3 90,8 % (sans le ventre). Aucun niveau n'a contredit la logique depuis la correction de Ryan 5. **À surveiller :** Alexander 4 sans le ventre passe avec peu de marge (80,8 % puis 80,2 %, limite du jeu 80 %). Barre : aucune baisse dans les relevés, mais le log lit la barre une fois toutes les 10 secondes. Le joueur confirme : aucun saut vu.
 - **Compteur en direct (mod 0.1.9) :** quand la barre du jeu est pleine, le mod compte « Terminé » et « Dialogue de fin » comme possibles, dans tous les niveaux.
 - Une run créée avec l'APWorld 0.1.4 garde l'ancienne logique. Elle marche avec les mods 0.1.4 et suivants, car les identifiants n'ont pas changé.
 
@@ -897,6 +1006,8 @@ Comportement :
 4. Un item reçu ouvre sa case tout de suite, avec un message.
 5. Le joueur choisit la version de route de chaque niveau dans le menu (8.3). Ce choix remplace les choix faits dans les dialogues.
 6. Si la connexion est perdue, le joueur continue. Les checks partent au retour du serveur.
+7. Un niveau terminé porte la marque « FINI » (« COMPLETED » en anglais), même s'il reste des checks (mod 0.1.17) **[Décidé, demande du joueur]**. Le texte est blanc sur un fond magenta, une couleur que les autres états n'utilisent pas. Chaque version de route a sa propre marque. Elle vient du check « Completed » de la run, donc elle reste après un redémarrage. Affichage confirmé en jeu.
+8. En haut à droite, le menu montre 2 compteurs pour toute la run : les checks faits sur le total, et les checks possibles maintenant (mod 0.1.19) **[Décidé, demande du joueur]**. Le total vient du serveur. Un check commun à plusieurs niveaux compte une seule fois.
 
 ### 8.3 Versions de route des niveaux [Décidé, idée du joueur]
 
@@ -950,6 +1061,8 @@ Règles :
 | 14 | `Conrad_5_intro_*`, `Conrad_5_required_*`, `Conrad_5_outro_*` | 3 | 14-1, 14-2, 14-3 |
 | 15 | `Alexander_5_romance_route` seulement si `$ryan_conrad_romanced` | 2 : Ryan + Conrad (avec le choix de romance Alexander), et Ryan / Conrad (fusionnés) | 15-1/2, 15-3 |
 
+**Dialogue du milieu d'Alexander 5 (route Ryan + Conrad) (mod 0.1.31) [Confirmé en jeu] (C62) :** le jeu lance `Alexander_5_romance_route`, sans `Alexander_5_required` visible. Le mod cherchait seulement « required » dans le nom, donc « Middle Dialogue » ne partait pas. Il accepte maintenant aussi ce nom. Dans les relevés, les autres niveaux avec ce check ont un nom avec « required ».
+
 Total pour les niveaux 11 à 15 : **12 cases** au lieu de 5 (7 en plus). La saleté confirme : les niveaux 13 et 15 ont la même saleté sur deux routes, mais leurs dialogues changent (sauf 15 entre Ryan et Conrad). Les totaux de 6.5 comptent ces 7 cases.
 
 **Noms anglais des cases [Décidé, à relire] :** `Conrad 4 (Ryan Route)`, `Conrad 4 (Conrad Route)`, `Conrad 4 (Ryan + Conrad Route)`, et la même forme pour Ryan 5 et Conrad 5. Pour le niveau 15 : `Alexander 5 (Ryan/Conrad Route)` et `Alexander 5 (Ryan + Conrad Route)`.
@@ -988,7 +1101,7 @@ Méthode pour trouver les doublons :
 
 1. L'éponge ne nettoie pas une zone que le joueur n'a pas reçue.
 2. Un message court dit quel item manque, par exemple « Zone Queue manquante ».
-3. La zone est grisée sur le dragon, si c'est possible. **[À tester]** Piste : afficher une couleur par-dessus le corps, comme le fait Kobold Vision, avec notre propre code.
+3. La zone est grisée sur le dragon (mod 0.1.23). Vu en jeu sur Conrad (mod 0.1.25) : seules les zones ouvertes gardent leur couleur, mais le gris paraît rose-beige clair. Le joueur demande un gris plus foncé **[Décidé]**. Le mod 0.1.26 utilise un gris foncé et garde seulement 3 % de la couleur normale, au lieu de 20 %. **[À tester]** (C55) Le mod peint les zones verrouillées en gris dans une copie de la texture de couleur du dragon. La lumière et la saleté du jeu restent normales. L'idée de changer cette texture vient du mod Recolor de KrazenLabs (licence MIT), le code est le nôtre. Si la texture ne peut pas être changée, le mod affiche une deuxième peau grise à 3 mm au-dessus du corps (méthode du mod 0.1.22). Le gris est visible quand le dragon va au lavage et pendant le lavage. Il disparaît quand la barre est pleine. Le réglage `GreyLockedZones` l'arrête.
 4. La zone redevient normale dès que l'item arrive.
 
 ### 8.2 Fenêtre Archipelago en jeu [Décidé]
@@ -1014,6 +1127,12 @@ Dans le mod client, la touche est F1. Le jeu est en pause quand la fenêtre est 
 | En haut à droite, pendant un niveau | Nombre de checks restants dans ce niveau. Dessous : nombre de checks possibles maintenant |
 
 Le compteur contient les checks du niveau, et aussi les checks de la run et du dragon que ce niveau permet. Deux réglages permettent de cacher ces éléments : `ShowLog` et `ShowCounter`.
+
+**Pourcentage de propreté [Décidé, demande du joueur] (mod 0.1.13) :** le mod affiche le pourcentage à droite dans la barre « PROPRE ». C'est la valeur de la barre du jeu, pas la mesure du mod par zone. Les deux peuvent différer. Réglage : `ShowCleanPercent`. Affichage confirmé en jeu. Le jeu cache la barre en la déplaçant au-dessus de l'écran. Depuis le mod 0.1.18, le texte suit la place de la barre et disparaît avec elle **[À tester]**.
+
+**Jeu en arrière-plan [Décidé, demande du joueur] (mod 0.1.13) :** le jeu continue quand sa fenêtre perd le focus (`Application.runInBackground`). La liste des classes du jeu ne contient aucune fonction de pause à la perte du focus. Réglage : `RunInBackground`. **[À tester]**
+
+**Outil temporaire de mesure [Décidé, demande du joueur] (mod 0.1.13) :** le bouton « Mesurer la saleté » du menu Archipelago charge les 20 cases avec lavage, une par une. Il ne demande aucun item. Il n'envoie aucun check et ne change pas la run. Il écrit `dirt-data.txt` : saleté de chaque zone, force, surface, position et couleur de chaque tache. Pendant un lavage normal, le même fichier reçoit la barre et la propreté de chaque zone. **[À tester]** Avant la publication : supprimer `src/Game/Measure.cs` et `src/Game/MeasureBody.cs`, puis les lignes marquées `// Measure`.
 
 ---
 
@@ -1161,6 +1280,7 @@ Archipelago demande une liste de noms fixe par jeu. Les deux versions existent d
 - **Forme : mod natif [Décidé]**, avec un fichier `mod.json` et une classe `Mod`. Il ne passe pas par la couche de compatibilité BepInEx.
 - Bibliothèques : Harmony, fourni par le chargeur, et `Archipelago.MultiClient.Net`.
 - Le chargeur utilise le `Newtonsoft.Json.dll` du jeu. `Archipelago.MultiClient.Net` en a aussi besoin. **Confirmé en jeu (mod 0.1.0) :** les versions vont ensemble, et la connexion marche. Version choisie : `Archipelago.MultiClient.Net` 6.7.1, net45.
+- **Connexion compressée (mod 0.1.11) [Décidé, demande du joueur] :** le protocole Archipelago demande la compression `permessage-deflate`. Une connexion sans compression peut s'arrêter de marcher dans une version future du serveur. `Archipelago.MultiClient.Net` a la compression seulement pour .NET 6, pas pour le Mono de Unity. Le mod a donc sa propre connexion (`src/Core/CompressedSocket.cs`), sans nouvelle bibliothèque. Il lit les messages compressés du serveur. Il envoie ses messages courts sans compression, ce que le standard permet (RFC 7692). Si la connexion compressée échoue, le mod prend celle de la bibliothèque. Le log dit laquelle est utilisée (ligne « Connection: »). Testé avec un serveur 0.6.8 sans le jeu, avec et sans TLS. En jeu : **[À tester]**
 - **Lancement d'un niveau [Proposé] :** le mod met les drapeaux de l'histoire, donne au jeu une sauvegarde temporaire, puis charge `PlayGame`. Si le niveau n'est pas le bon, il utilise la méthode du mod de test : `SetLevel(n − 2)`, puis `SkipLevel()`.
 - **Fin d'un niveau [Proposé] :** le mod laisse `NextLevel()` choisir la scène de romance. Il bloque ensuite le niveau suivant et revient au menu.
 - **Sauvegarde de la run :** fichier `AP_<seed>_<slot>.json` dans le dossier `Archipelago`, à côté des sauvegardes du jeu. Le mod bloque `SaveManager.Save`, `DeleteSave`, `Flags.Save` et `_ForceSave` pendant une run.
@@ -1192,7 +1312,7 @@ propreté = case × 1000 + zone × 100 + (pourcentage − 1)
 | Plage | Checks |
 |---|---|
 | 1000 à 29999 | Propreté |
-| 30000 + case × 100 | Lancé, terminé, dialogues, finition, support. Tâches à partir de + 50 |
+| 30000 + case × 100 | Lancé, terminé, dialogues, finition, support. Tâches à partir de + 50. Options `per_level` : positions + 10, assis + 17, cœur + 18, visage + 19, toucher + 20, musique + 27, prises + 30 |
 | 40000 | Checks de la run : musique, portail, caisses, plume, assis, prise, positions `once` |
 | 41000, 42000, 43000 | Ryan, Conrad, Alexander : positions, toucher, cœur, visage, zone intime |
 
@@ -1404,7 +1524,7 @@ Source : `game-types-11-4-2026_317a98f0.txt`, écrit par DnW AP Probe. Ce sont d
 | Finition (adulte) | `WalkNWashDragonBoner.cummed`, `GetCumProgress()` | Check « Special Finish » |
 | Saleté à garder | `WalkNWashMaskGenerator.GetMask(Renderer)`, `WalkNWashCleanState.CleanStateQuery` (`CleaningMask`, `RinsingMask`, `DirtyMask`) | Test 1 : reprise d'un niveau |
 | DeathLink, piège Téléportation | `WalkNWashSceneState.UnstickPlayer()`, `WalkNWashSceneDescription.RespawnPlayer()`, `LocomotionController.Teleport()` | Retour au point de départ |
-| Piège Musique rapide | `MusicManager`, `AnimationBlender.SetSpeedMultiplier()` | À tester |
+| Piège Changement de musique | `MusicManager.productiveMusic`, `musicSource`, `SetMusicEnabled()` | Confirmé en jeu, 6 fois sur 6 (C56) |
 | Piège Météo | `WalkNWashSceneState.SetWeatherState()` | Voir 12.7 |
 | Triches de test | `InstantCleanDragonCheat`, `InstantSkipLevelCheat`, `SparkleClean()` | Pour tester vite |
 
@@ -1721,9 +1841,8 @@ Ces noms sont déjà neutres. Ils sont identiques avec et sans censure.
 | Améliorations | Progressive Walk Speed | Vitesse de marche |
 | Améliorations | Jump Boost | Saut |
 | Remplissage | Bucket Refill | Seau rempli |
-| Pièges | Sneeze Trap | Éternuement |
 | Pièges | Hidden Sponge Trap | Éponge cachée |
-| Pièges | Fast Music Trap | Musique accélérée |
+| Pièges | Music Change Trap | Changement de musique |
 | Pièges | Stubborn Dragon Trap | Dragon têtu |
 | Pièges | Teleport Trap | Téléportation |
 | Pièges | Weather Trap | Météo |
@@ -1764,10 +1883,12 @@ Il y a 119 noms d'items au total, avec toutes les variantes. Une partie en utili
 | Ryan 1 - Tail Clean | Ryan 1 - Queue propre |
 | Ryan 1 - Tail 20% Clean | Ryan 1 - Queue propre à 20 % |
 | Conrad 1 - Stick 1 Thrown Away (jusqu'à 6) | Conrad 1 - Branche 1 jetée (jusqu'à 6) |
+| Conrad 1 - All Sticks Thrown Away | Conrad 1 - Toutes les branches jetées |
 | Conrad 2 - All Wounds Bandaged | Conrad 2 - Toutes les blessures soignées |
 | Conrad 2 - Wound 1 Bandaged (jusqu'à 5, `wound_checks: split`) | Conrad 2 - Blessure 1 soignée (jusqu'à 5) |
 | Alexander 2 - First Boot Thrown Away | Alexander 2 - Première botte jetée |
 | Alexander 2 - Second Boot Thrown Away | Alexander 2 - Deuxième botte jetée |
+| Alexander 2 - All Boots Thrown Away | Alexander 2 - Toutes les bottes jetées |
 | First Crate Opened | Première caisse ouverte |
 | Second Crate Opened | Deuxième caisse ouverte |
 | Alexander 3 - All Questions Asked | Alexander 3 - Toutes les questions posées |
@@ -1786,6 +1907,10 @@ Il y a 119 noms d'items au total, avec toutes les variantes. Une partie en utili
 | Music Changed | Musique changée |
 | Gate Button Pressed | Bouton du portail appuyé |
 | Make Alexander Sit | Faire asseoir Alexander |
+| Alexander 1 - Sat Down (`reaction_checks: per_level`) | Alexander 1 - Assis |
+| Ryan 1 - Head Touched, Ryan 1 - Tail Raised (`reaction_checks: per_level`) | Ryan 1 - Tête touchée, Ryan 1 - Queue levée |
+| Ryan 1 - Touch the Corner Outlet (Hand) (`outlet_checks: per_level`) | Ryan 1 - Toucher la prise du coin (main) |
+| Ryan 1 - Music Changed (`music_checks: per_level`) | Ryan 1 - Musique changée |
 | Ryan - Face Sprayed | Ryan - Visage arrosé |
 | Touch the Corner Outlet (Hand) | Toucher la prise du coin (main) |
 | Touch the Corner Outlet (Dry Sponge) | Toucher la prise du coin (éponge sèche) |

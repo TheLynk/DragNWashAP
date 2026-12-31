@@ -55,6 +55,14 @@ namespace DnWArchipelago.Core
             foreach (long id in locations) if (Save.Checked.Add(id)) Save.Dirty = true;
         }
 
+        /// <summary>Checks that the server added, for example the collect of another player. These levels count for the goal (section 4).</summary>
+        public void ServerChecked(IEnumerable<long> locations)
+        {
+            int before = Save.Checked.Count;
+            AddChecked(locations);
+            if (Save.Checked.Count > before) CheckGoal();
+        }
+
         /// <summary>Makes checks. IDs that are not in this run, or already done, are ignored.</summary>
         public bool Check(params long[] locations)
         {
@@ -110,8 +118,8 @@ namespace DnWArchipelago.Core
 
         public bool IsCompleted(LevelCase c) { return IsDone(Loc.Case(c, Loc.Completed)); }
 
-        /// <summary>Different levels completed. Two route versions of a level count once.</summary>
-        public int LevelsCompleted { get { return GameData.Cases.Where(IsCompleted).Select(c => c.Level).Distinct().Count(); } }
+        /// <summary>Levels completed. Each route version of a level counts.</summary>
+        public int LevelsCompleted { get { return GameData.Cases.Count(IsCompleted); } }
 
         public int GoalProgress
         {

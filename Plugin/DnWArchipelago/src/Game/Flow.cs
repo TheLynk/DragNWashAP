@@ -13,7 +13,7 @@ namespace DnWArchipelago.Game
 {
     internal sealed partial class Client
     {
-        private enum Phase { None, Launching, Playing, Leaving, Scene }
+        private enum Phase { None, Launching, Playing, Leaving, Scene, Measuring }
 
         private Phase _phase = Phase.None;
         private LevelCase _case;
@@ -32,6 +32,11 @@ namespace DnWArchipelago.Game
             "HasPhoenixFeather", "DragonDenyMount", "DragonFinishedFromHandJob", "DragonOnaholeSexCompleted", "DragonOnaholeSexInProgress"
         };
 
+        private static readonly string[] MountFlags = { "HasMountFrame", "BuiltMount", "PlacedMount" };
+
+        // With mount_unlock: split, nothing of the mount is in the station before the player has both items. Level 8 has its own crates.
+        private bool MountReady(LevelCase c) { return c.Mount && c.Level != GameData.MountLevel && Logic.HasFullMount(c.Dragon); }
+
         /// <summary>The story flags of a normal game just before this level, on the route of this case.</summary>
         private Dictionary<string, bool> FlagsFor(LevelCase c)
         {
@@ -46,6 +51,7 @@ namespace DnWArchipelago.Game
 
             long route = 0;
             if (c.Routes.Length > 0) route = c.Routes.FirstOrDefault(r => Logic.Has(r));
+            if (Touring && c.Routes.Length > 0) route = c.Routes[0]; // Measure
             if (route == Item.RouteRyan) on(new[] { "suggested_ryan_to_conrad", "ryan_romanced" });
             if (route == Item.RouteConrad) on(new[] { "conrad_romanced" });
             if (route == Item.RouteBoth || route == Item.RouteAlexander) on(new[] { "suggested_ryan_to_conrad", "ryan_conrad_romanced" });
@@ -55,7 +61,7 @@ namespace DnWArchipelago.Game
             if (level >= 15 && f["conrad_romanced"]) on(new[] { "conrad_sex_scene", "finished_watching_conrad_sex_scene" });
 
             if (level >= 9 && Logic.Options.Adult) on(new[] { "conrad_used_mount_3", "conrad_jerked_off_3" });
-            if (c.Mount && level != GameData.MountLevel && Logic.HasStand(c.Dragon)) on(new[] { "HasMountFrame", "BuiltMount", "PlacedMount" });
+            if (MountReady(c)) on(MountFlags);
             f["DiscardedShoe"] = Logic.Has(Item.PhoenixFeather);
             f["HasPhoenixFeather"] = Run.IsDone(Loc.StoreFeather);
             f["DeliveredMountFrame"] = level != GameData.MountLevel && CratesToShow() > 0;
@@ -66,7 +72,7 @@ namespace DnWArchipelago.Game
 
         private void Launch(LevelCase c)
         {
-            if (!Active || !Logic.IsOpen(c)) return;
+            if (!Active || (!Touring && !Logic.IsOpen(c))) return;
             CloseWindow();
             LeaveLevel();
             _case = c;
@@ -91,7 +97,7 @@ namespace DnWArchipelago.Game
             {
                 if (_phase != Phase.None) { LeaveLevel(); SetPhase(Phase.None); }
                 _case = null;
-                _windowOpen = Active;
+                _windowOpen = Active && !Touring;
             }
             else if (scene.StartsWith("SexScene", StringComparison.Ordinal) && Active) SetPhase(Phase.Scene);
         }
@@ -109,6 +115,7 @@ namespace DnWArchipelago.Game
                 if (_onTargetAt < 0f) { _onTargetAt = Time.unscaledTime; return; }
                 if (Time.unscaledTime - _onTargetAt < 0.5f) return;
                 ApplyStartFlagsOnce();
+                if (Touring) { SetPhase(Phase.Measuring); return; } // Measure
                 SetPhase(Phase.Playing);
                 StartSignals();
                 Log("Level " + _case.Level + " is running, state " + G.DragonState);

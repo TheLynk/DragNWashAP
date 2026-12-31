@@ -47,8 +47,17 @@ namespace DnWArchipelago.Game
             if (Run == null || Time.unscaledTime < _nextCount) return;
             _nextCount = Time.unscaledTime + 0.5f;
             if (_phase == Phase.Playing) { _left = Run.MissingIn(_case).Count(); _possible = Run.PossibleIn(_case); _levelInfo = _windowOpen ? ReadCase(_case) : null; }
-            else if (InStart && _windowOpen) foreach (LevelCase c in Logic.Cases) _infos[c.Id] = ReadCase(c);
+            else if (InStart && _windowOpen)
+            {
+                _open.Clear();
+                foreach (LevelCase c in Logic.Cases) _infos[c.Id] = ReadCase(c);
+                _runPossible = _open.Count; _runDone = Run.All.Count(Run.IsDone);
+            }
         }
+
+        // Checks of the run that are possible now. A check that several levels share counts once.
+        private readonly HashSet<long> _open = new HashSet<long>();
+        private int _runPossible, _runDone;
 
         private CaseInfo ReadCase(LevelCase c)
         {
@@ -62,7 +71,7 @@ namespace DnWArchipelago.Game
             foreach (long id in left)
             {
                 bool can = Logic.CanDoIn(c, id, need);
-                if (can && i.Open) i.Possible++;
+                if (can && i.Open) { i.Possible++; _open.Add(id); }
                 if (!list) continue;
                 if (can && i.Open) { if (i.Checks.Count < 150) i.Checks.Add("<color=#ffd75e>" + Lang.LocationName(id) + "</color>"); }
                 else if (later.Count < 150) later.Add("<color=#9a9a9a>" + Lang.LocationName(id) + "</color>");
@@ -128,7 +137,7 @@ namespace DnWArchipelago.Game
 
         // ------------------------------------------------------------ drawing
 
-        private GUIStyle _text, _small, _big, _button, _field, _toastStyle, _right;
+        private GUIStyle _text, _small, _big, _button, _field, _toastStyle, _right, _percent, _badge;
         private Texture2D _white;
 
         private void Styles()
@@ -140,6 +149,9 @@ namespace DnWArchipelago.Game
             _small = new GUIStyle(_text) { fontSize = 19 };
             _big = new GUIStyle(_text) { fontSize = 38, fontStyle = FontStyle.Bold };
             _right = new GUIStyle(_text) { alignment = TextAnchor.UpperRight, fontSize = 24, fontStyle = FontStyle.Bold, wordWrap = false };
+            _percent = new GUIStyle(_text) { alignment = TextAnchor.MiddleRight, fontSize = 20, fontStyle = FontStyle.Bold, wordWrap = false };
+            _badge = new GUIStyle(_text) { alignment = TextAnchor.MiddleCenter, fontSize = 15, fontStyle = FontStyle.Bold, wordWrap = false };
+            _badge.normal.textColor = Color.white;
             _toastStyle = new GUIStyle(_big) { fontSize = 30, alignment = TextAnchor.MiddleCenter };
             _button = new GUIStyle(GUI.skin.button) { fontSize = 22, richText = true, wordWrap = true };
             _field = new GUIStyle(GUI.skin.textField) { fontSize = 24, alignment = TextAnchor.MiddleLeft };
@@ -168,6 +180,7 @@ namespace DnWArchipelago.Game
             GUI.depth = -1000;
             try
             {
+                if (Touring) { DrawTour(); return; } // Measure
                 if (_curtain || (_phase == Phase.Leaving && _menuAt > 0f)) Fill(new Rect(0, 0, _w, H), Color.black);
                 if (InStart)
                 {
@@ -179,6 +192,7 @@ namespace DnWArchipelago.Game
                 {
                     if (_showChat.Value) DrawChat();
                     if (_showCounter.Value && _phase == Phase.Playing) DrawCounter();
+                    if (_showPercent.Value && _phase == Phase.Playing && _case.HasWash && Event.current.type == EventType.Repaint) DrawPercent();
                 }
                 if (_toast != null && Time.unscaledTime < _toastUntil)
                 {
@@ -217,6 +231,36 @@ namespace DnWArchipelago.Game
                 : Lang.T("remaining", _left) + "\n" + (_possible > 0 ? "<color=#ffd75e>" + Lang.T("remaining_possible", _possible) + "</color>" : "<color=#b0b0b0>" + Lang.T("nothing_left") + "</color>");
             Shadow(new Rect(r.x + 8, r.y + 6, r.width - 20, r.height), text, _right);
         }
+
+        // On the clean bar of the game, at its right end. The value is the one of the bar itself.
+        private void DrawPercent()
+        {
+            object bar = G.Get(Bars, "cleanBar");
+            var panel = G.Get(bar, "panel") as GameObject;
+            if (bar == null || !_bars.gameObject.activeInHierarchy || (panel != null && !panel.activeInHierarchy)) return;
+            float value = Mathf.Floor(Mathf.Clamp01(G.Float(bar, "_progressTarget")) * 1000f + 0.01f) / 10f;
+            Rect r;
+            bool shown = BarRect(G.Get(bar, "_rectTransform") as RectTransform, out r);
+            if (shown != _barShown) { _barShown = shown; if (Rate("barplace", 1f)) Log("Clean bar: " + r + (shown ? ", shown" : ", hidden")); }
+            if (shown) Shadow(new Rect(r.xMax - 170, r.center.y - 17, 158, 34), value.ToString("0.0") + " %", _percent);
+        }
+        private bool _barShown;
+
+        // The place of the bar on the screen. The game hides the bars when it moves them above the screen, so the text moves with them.
+        // If the place cannot be read: the place seen in the game (centre, 45 of 1080 from the top), only during the wash.
+        private bool BarRect(RectTransform t, out Rect r)
+        {
+            r = new Rect(_w / 2 - 398, 32, 796, 26);
+            bool wash = _dragonState == "WaitingOnBeingWashed";
+            if (t == null) return wash;
+            t.GetWorldCorners(_corners);
+            float scale = Screen.height / H;
+            var real = Rect.MinMaxRect(_corners[0].x / scale, H - _corners[2].y / scale, _corners[2].x / scale, H - _corners[0].y / scale);
+            if (real.width < 300f || real.width > _w || real.height < 10f || real.height > 80f || real.xMin < 0f || real.xMax > _w) return wash;
+            r = real;
+            return r.center.y > 0f && r.center.y < H;
+        }
+        private readonly Vector3[] _corners = new Vector3[4];
 
         private string StatusText()
         {
@@ -270,8 +314,10 @@ namespace DnWArchipelago.Game
             Fill(new Rect(0, 0, _w, H), new Color(0.05f, 0.07f, 0.1f, 1f));
             GUI.Label(new Rect(40, 20, 500, 50), Lang.T("title"), _big);
             GUI.Label(new Rect(40, 75, 900, 32), StatusText(), _text);
-            GUI.Label(new Rect(_w - 900, 28, 860, 36), GoalText(), _right);
-            if (Run.Save.PendingRefills > 0) GUI.Label(new Rect(_w - 900, 68, 860, 32), Lang.T("refill_wait", Run.Save.PendingRefills), _right);
+            GUI.Label(new Rect(_w - 900, 14, 860, 34), GoalText(), _right);
+            GUI.Label(new Rect(_w - 900, 48, 860, 34), Lang.T("run_checks", _runDone, Run.All.Count), _right);
+            GUI.Label(new Rect(_w - 900, 82, 860, 34), (_runPossible > 0 ? "<color=#ffd75e>" : "<color=#ffffff>") + Lang.T("run_possible", _runPossible) + "</color>", _right);
+            if (Run.Save.PendingRefills > 0) GUI.Label(new Rect(_w - 900, 116, 860, 34), Lang.T("refill_wait", Run.Save.PendingRefills), _right);
 
             float top = 125f, cell = (_w - 80f) / 5f;
             for (int d = 0; d < 3; d++)
@@ -281,7 +327,7 @@ namespace DnWArchipelago.Game
                 {
                     LevelCase[] group = Logic.Cases.Where(c => c.Dragon == d && c.Number == n).ToArray();
                     float w = (cell - 12f) / Math.Max(1, group.Length);
-                    for (int i = 0; i < group.Length; i++) CaseButton(new Rect(40 + (n - 1) * cell + i * w, top + 36, w - 4, 92), group[i]);
+                    for (int i = 0; i < group.Length; i++) CaseButton(new Rect(40 + (n - 1) * cell + i * w, top + 36, w - 4, 104), group[i]);
                 }
                 top += 145f;
             }
@@ -293,6 +339,8 @@ namespace DnWArchipelago.Game
             DrawLog(new Rect(60 + half, top, half, bottom - top));
 
             if (GUI.Button(new Rect(40, H - 66, 260, 50), Lang.T("game_options"), _button)) _windowOpen = false;
+            DrawTourButton(new Rect(320, H - 66, 400, 50)); // Measure
+            DrawSceneTestButton(new Rect(740, H - 66, 300, 50)); // SceneTest
             if (GUI.Button(new Rect(_w - 580, H - 66, 260, 50), Lang.T("disconnect"), _button)) { _ap.Disconnect(); _lines.Clear(); LoadScene("StartScene"); }
             if (GUI.Button(new Rect(_w - 300, H - 66, 260, 50), Lang.T("quit"), _button)) Application.Quit();
         }
@@ -306,8 +354,12 @@ namespace DnWArchipelago.Game
             Color old = GUI.backgroundColor;
             GUI.backgroundColor = color;
             string name = Lang.CaseName(c).Replace(" (", "\n(");
-            if (GUI.Button(r, "<size=" + (c.Suffix.Length > 0 ? 15 : 22) + ">" + name + "</size>\n<size=17>" + i.Done + " / " + i.Total + "</size>", _button)) _select = c;
+            if (GUI.Button(r, "<size=" + (c.Suffix.Length > 0 ? 15 : 22) + ">" + name + "</size>\n<size=17>" + i.Done + " / " + i.Total + "</size>" + (Run.IsCompleted(c) ? "\n<size=17> </size>" : ""), _button)) _select = c;    // the empty line keeps the place of the mark
             GUI.backgroundColor = old;
+            if (!Run.IsCompleted(c)) return;
+            var badge = new Rect(r.x + 4, r.yMax - 24, r.width - 8, 22);
+            Fill(badge, new Color(0.8f, 0f, 0.5f, 1f));    // no other state of a level uses this colour
+            GUI.Label(badge, Lang.T("finished"), _badge);
         }
 
         private void DrawDetails(Rect r)
@@ -315,7 +367,8 @@ namespace DnWArchipelago.Game
             Fill(r, new Color(0.1f, 0.13f, 0.18f, 1f));
             CaseInfo i;
             if (_selected == null || !_infos.TryGetValue(_selected.Id, out i)) { GUI.Label(new Rect(r.x + 20, r.y + 16, r.width - 40, 40), Lang.T("choose"), _text); return; }
-            GUI.Label(new Rect(r.x + 20, r.y + 10, r.width - 260, 34), "<b>" + Lang.CaseName(_selected) + "</b> : " + Lang.T("case_checks", i.Done, i.Total) + ", " + Lang.T("case_possible", i.Possible), _text);
+            GUI.Label(new Rect(r.x + 20, r.y + 8, r.width - 260, 34), "<b>" + Lang.CaseName(_selected) + "</b>" + (Run.IsCompleted(_selected) ? "  <color=#ff80d0><b>" + Lang.T("finished") + "</b></color>" : ""), _text);
+            GUI.Label(new Rect(r.x + 20, r.y + 42, r.width - 260, 34), Lang.T("case_checks", i.Done, i.Total) + ", " + Lang.T("case_possible", i.Possible), _text);
             GUI.enabled = i.Open && _phase == Phase.None;
             if (GUI.Button(new Rect(r.xMax - 230, r.y + 10, 210, 60), Lang.T(i.Open ? "play" : "locked"), _button)) { Launch(_selected); GUI.enabled = true; return; }
             GUI.enabled = true;
@@ -369,7 +422,7 @@ namespace DnWArchipelago.Game
             Fill(new Rect(0, 0, _w, H), new Color(0, 0, 0, 0.5f));
             var r = new Rect(_w / 2 - 800, 120, 1600, 840);
             Fill(r, new Color(0.05f, 0.07f, 0.1f, 0.97f));
-            GUI.Label(new Rect(r.x + 25, r.y + 15, 700, 50), Lang.T("title") + " - " + Lang.CaseName(_case), _big);
+            GUI.Label(new Rect(r.x + 25, r.y + 15, 1550, 50), Lang.T("title") + " - " + Lang.CaseName(_case), _big);
             GUI.Label(new Rect(r.x + 25, r.y + 80, 850, 32), StatusText(), _text);
             GUI.Label(new Rect(r.x + 25, r.y + 115, 1550, 32), GoalText() + "     " + Lang.T("remaining", _left) + "     " + Lang.T("remaining_possible", _possible), _text);
             var left = new Rect(r.x + 25, r.y + 160, 765, 560);

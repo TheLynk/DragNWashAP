@@ -9,7 +9,7 @@ namespace DnWArchipelago.Game
 {
     internal sealed partial class Client
     {
-        private enum Kind { Free, Sponge, Bucket, WaterGun, Faucet, Gate, Jukebox, Ladder, Crowbar, Medkit, Trash, Crate, Feather, Egg, Ham, Grapes, Melon, Stand, Sleeve, CrateContent, Litter }
+        private enum Kind { Free, Sponge, Bucket, WaterGun, Faucet, Gate, Jukebox, Ladder, Crowbar, Medkit, Trash, Crate, Feather, Egg, Ham, Grapes, Melon, Stand, Sleeve, CrateContent, CrateSleeve, Litter }
 
         private const long Hidden = -1;     // refused, with no item to name
         private readonly Dictionary<int, Kind> _kinds = new Dictionary<int, Kind>();
@@ -62,7 +62,7 @@ namespace DnWArchipelago.Game
             bool sleeve = tool == "Onahole" || path.IndexOf("Onahole", StringComparison.Ordinal) >= 0;
             bool mount = tool == "Mount" || tool == "MountFrame" || path.IndexOf("MountFrame_", StringComparison.Ordinal) >= 0;
             if (!sleeve && !mount) return Kind.Free;
-            if (path.IndexOf("crate/Contents", StringComparison.Ordinal) >= 0) return Kind.CrateContent;
+            if (path.IndexOf("crate/Contents", StringComparison.Ordinal) >= 0) return sleeve ? Kind.CrateSleeve : Kind.CrateContent;
             return sleeve ? Kind.Sleeve : Kind.Stand;
         }
 
@@ -85,18 +85,20 @@ namespace DnWArchipelago.Game
                 case Kind.Trash: need = Item.TrashCan; break;
                 // In the hand and with no bin, a stick or a boot can never be put down.
                 case Kind.Litter: need = Item.TrashCan; break;
-                case Kind.Crate: if (_case.Level == GameData.MountLevel) return 0; need = Item.Crowbar; break;
+                case Kind.Crate: if (_openingCrate) return 0; need = Item.Crowbar; break;
                 case Kind.Feather: need = Item.PhoenixFeather; break;
                 case Kind.Egg: case Kind.Ham: case Kind.Grapes: case Kind.Melon:
                     if (!Run.Options.PicnicItems) return 0;
                     need = Item.PicnicEgg + (kind - Kind.Egg); break;
-                case Kind.CrateContent:
+                case Kind.CrateContent: case Kind.CrateSleeve:
                     if (!Run.Options.Adult || _case.Level != GameData.MountLevel) return Hidden;
+                    if (kind == Kind.CrateSleeve && Logic.HasStand(dragon) && !Logic.HasFullMount(dragon)) return Logic.AdultItem(Item.Sleeve, dragon);
                     return Logic.HasStand(dragon) ? 0 : Logic.AdultItem(Item.Stand, dragon);
                 case Kind.Stand: case Kind.Sleeve:
                     if (!Run.Options.Adult) return Hidden;
                     if (!Logic.HasStand(dragon)) return Logic.AdultItem(Item.Stand, dragon);
-                    return kind == Kind.Stand || Logic.HasFullMount(dragon) ? 0 : Logic.AdultItem(Item.Sleeve, dragon);
+                    if (Logic.HasFullMount(dragon) || kind == Kind.Stand && _case.Level == GameData.MountLevel) return 0;
+                    return Logic.AdultItem(Item.Sleeve, dragon);
                 default: return 0;
             }
             return Logic.Has(need) ? 0 : need;
@@ -121,17 +123,119 @@ namespace DnWArchipelago.Game
 
         // ------------------------------------------------------------ zones
 
+        private bool _shadeFailed;
+
+        /// <summary>Section 8.1: during the wash, the zones that the player does not have are grey on the dragon. Called in LateUpdate.</summary>
+        private void ShadeLockedZones()
+        {
+            if (_body == null || _shadeFailed) return;
+            Zone locked = Zone.None;
+            if (InLevel && _showLocked.Value && _case.HasWash && Logic.FullBarCase != _case.Id && (_dragonState == "WalkingToWash" || _dragonState == "WaitingOnBeingWashed"))
+                foreach (Zone z in GameData.BodyParts) if (!Logic.HasZone(z, _case.Dragon)) locked |= z;
+            try { string text = _body.Shade(locked); if (text != null) { Log("Grey zones: " + text); _shadeFailed = text.Contains("ERROR"); } }
+            catch (Exception e) { _shadeFailed = true; Log("ERROR grey zones: " + e); _body.Shade(Zone.None); }
+        }
+
+        private float _keepUntil;
+        private Body _keepLogged;
+
+        /// <summary>The sponge never washes a locked zone, not even over the edge of an open one.</summary>
+        private void KeepLockedZones()
+        {
+            if (_body == null || !InLevel || Time.unscaledTime > _keepUntil) return;
+            // At the end, the game (or HelpHiddenDirt) removes the last dirt of all zones. Do not bring it back.
+            if (Logic.FullBarCase == _case.Id || _hiddenCase == _case.Id || G.Float(G.Get(G.Get(G.State, "cleanEvaluate"), "currentEvaluation"), "cleanPercentage", 0f) >= 0.999f) return;
+            Zone locked = Zone.None;
+            foreach (Zone z in GameData.BodyParts) if (!Logic.HasZone(z, _case.Dragon)) locked |= z;
+            _body.KeepDirty(locked);
+            if (_keepLogged != _body && _body.KeepInfo.Length > 0) { _keepLogged = _body; Log((_body.KeepFailed ? "ERROR: locked zones cannot stay dirty: " : "Locked zones stay dirty: ") + _body.KeepInfo); }
+        }
+
+        /// <summary>Before the game measures the clean bar. Without this, the bar counts the sponge on a locked zone for a moment:
+        /// it jumped up to 34 points and opened the middle dialogue too early (log of December 30).</summary>
+        public static void MeasurePrefix()
+        {
+            Client c = _self;
+            if (c != null && c._phase == Phase.Playing && c.Run != null) c.Safe("locked zones", c.KeepLockedZones);
+        }
+
+        // ------------------------------------------------------------ clean bar
+
+        private const float BarWait = 1f;       // seconds
+        private readonly List<KeyValuePair<float, float>> _barRead = new List<KeyValuePair<float, float>>();    // time, value
+        private float _barRaw, _barSteady;
+        private object _barLast;
+
+        /// <summary>The game can read the bar between the splash of the sponge and KeepLockedZones. Then the value is too high for
+        /// a moment, and the bar goes up and down all the time. So, near a locked zone, the bar goes up only when the higher
+        /// value stays for one second. It goes down at once.</summary>
+        public static void BarPrefix(object[] __args)
+        {
+            Client c = _self;
+            if (c == null || __args == null || __args.Length != 1) return;
+            try
+            {
+                object read = __args[0];
+                float value = c.SteadyBar(G.Float(read, "cleanPercentage"), G.Float(read, "soapPercentage"));
+                c._barLast = read;
+                if (value == c._barRaw) return;
+                object steady = Activator.CreateInstance(read.GetType());
+                G.Set(steady, "soapPercentage", G.Get(read, "soapPercentage"));
+                G.Set(steady, "cleanPercentage", value);
+                __args[0] = steady;
+            }
+            catch (Exception e) { if (c.Rate("error-bar", 60f)) c.Log("ERROR clean bar: " + e); }
+        }
+
+        private float SteadyBar(float raw, float soap)
+        {
+            float now = Time.unscaledTime;
+            bool same = raw == _barRaw;
+            _barRaw = raw;
+            bool end = raw >= 0.999f && soap < 0.01f;       // the game removed the last dirt
+            if (end || !InLevel || _body == null || now > _keepUntil + BarWait) { _barRead.Clear(); return _barSteady = raw; }
+            if (_barRead.Count == 0 || now - _barRead[_barRead.Count - 1].Key > BarWait)
+            {
+                _barRead.Clear();
+                if (!same) _barRead.Add(new KeyValuePair<float, float>(now, _barSteady));
+            }
+            _barRead.Add(new KeyValuePair<float, float>(now, raw));
+            while (_barRead[0].Key < now - BarWait) _barRead.RemoveAt(0);
+            return _barSteady = _barRead.Min(x => x.Value);
+        }
+
+        // If the game reads the bar only after a change, the last value must still arrive.
+        private void FinishBar()
+        {
+            if (_barLast == null || _barRead.Count == 0 || _barRaw <= _barSteady || Time.unscaledTime - _barRead[_barRead.Count - 1].Key < BarWait + 0.1f) return;
+            G.CallStatic(G.StateName, "CleanEvaluationUpdated", _barLast);
+        }
+
+        /// <summary>The value of the clean bar, from 0 to 1, or -1.</summary>
+        private float ReadBar()
+        {
+            float raw = G.Float(G.Get(G.Get(G.State, "cleanEvaluate"), "currentEvaluation"), "cleanPercentage", -1f);
+            return _barRead.Count > 0 && raw > _barSteady ? _barSteady : raw;
+        }
+
         public static bool SoapPrefix(object[] __args)
         {
             Client c = _self;
             if (!c.InLevel || c._body == null || __args == null || __args.Length == 0) return true;
             if (Time.time < c._spongeHiddenUntil) return false;
-            if (!GameData.RubToClean.ContainsKey(c._case.Id) && GameData.BodyParts.All(z => c.Logic.HasZone(z, c._case.Dragon))) return true;
+            if (GameData.HiddenZones(c._case.Id, c.Run.Options.Adult) == Zone.None && GameData.BodyParts.All(z => c.Logic.HasZone(z, c._case.Dragon))) return true;
+            c._keepUntil = Time.unscaledTime + 0.3f;
             object position = G.Get(__args[0], "position");
             if (!(position is Vector3)) return true;
             Zone zone = Body.ToZone(c._body.ZoneAt((Vector3)position));
             if (zone == Zone.None) return true;
-            if (c.Logic.HasZone(zone, c._case.Dragon)) { c.Rub(zone); return true; }
+            if (c.Logic.HasZone(zone, c._case.Dragon)) { c.Rub(zone); c.RubEdge(zone); return true; }
+            // Some stains cross the edge of two zones (belly of Conrad 2). So the sponge also works a little over the edge, to reach
+            // all of the open zone. KeepLockedZones keeps the locked side dirty.
+            Zone near = c._body.ZonesNear((Vector3)position);
+            Zone open = Zone.None;
+            foreach (Zone z in GameData.BodyParts) if ((near & z) != 0 && c.Logic.HasZone(z, c._case.Dragon)) open |= z;
+            if (open != Zone.None) { c.RubEdge(open); return true; }
             if (c.Rate("zone" + zone, 4f)) c.Toast(Lang.T("zone_locked", Lang.ItemName(c.Logic.ZoneItem(zone, c._case.Dragon))));
             return false;
         }
@@ -142,9 +246,18 @@ namespace DnWArchipelago.Game
         {
             if (Time.unscaledTime < _nextLocks) return;
             _nextLocks = Time.unscaledTime + 1f;
+            UpdateMount();
             UpdateCrates();
             UpdateHidden();
             if (Logic.Has(Item.PhoenixFeather) && !G.Flag("DiscardedShoe")) G.SetFlag("DiscardedShoe", true);
+        }
+
+        // The last item of the mount arrived during the level: the game puts the mount in the station.
+        private void UpdateMount()
+        {
+            if (!MountReady(_case) || G.Flag("BuiltMount")) return;
+            foreach (string f in MountFlags) G.SetFlag(f, true);
+            Log("The mount is ready: it is in the station now.");
         }
 
         private int CratesToShow() { return Math.Max(0, Math.Min(2, Logic.Count(Item.Crate)) - Run.CratesOpened); }
@@ -152,13 +265,6 @@ namespace DnWArchipelago.Game
         private void UpdateCrates()
         {
             var crates = G.InScene("InteractableCrate").OrderBy(c => c.name.Length).ThenBy(c => c.name).ToList();
-            if (_case.Level == GameData.MountLevel)
-            {
-                // Level 8 uses the crates of the game. With the Stand, they are open at once: no crowbar needed.
-                if (Logic.HasStand(_case.Dragon) && Time.unscaledTime - _phaseAt > 3f)
-                    foreach (Component c in crates.Where(c => c.gameObject.activeInHierarchy && !(G.Get(c, "opened") is bool b && b))) OpenCrate(c);
-                return;
-            }
             foreach (Component c in crates)
             {
                 bool opened = G.Get(c, "opened") is bool o && o;
@@ -170,7 +276,7 @@ namespace DnWArchipelago.Game
             foreach (Component c in crates.Where(c => _shownCrates.Contains(c) && !_openedCrates.Contains(c))) wanted--;
             foreach (Component c in crates)
             {
-                if (_shownCrates.Contains(c) || wanted <= 0) continue;
+                if (_shownCrates.Contains(c) || wanted <= 0 || G.Get(c, "opened") is bool o && o) continue;
                 wanted--;
                 _shownCrates.Add(c);
                 Log("Crate shown: " + c.name);
@@ -178,11 +284,32 @@ namespace DnWArchipelago.Game
             if (_shownCrates.Count > 0 && !G.Flag("DeliveredMountFrame")) G.SetFlag("DeliveredMountFrame", true);
             foreach (Component c in crates)
             {
-                bool show = _shownCrates.Contains(c);
+                bool mount = HoldsMount(c), opened = G.Get(c, "opened") is bool o && o;
+                // The game hides the crates of level 8 itself when the mount is built.
+                if (mount && opened && G.Flag("BuiltMount")) continue;
+                bool show = mount || _shownCrates.Contains(c);
                 if (show) for (Transform t = c.transform; t != null; t = t.parent) { if (!t.gameObject.activeSelf) t.gameObject.SetActive(true); }
                 else if (c.gameObject.activeSelf) c.gameObject.SetActive(false);
+                // The crates of the mount need no crowbar. A crate from an item gives a check, so the player opens it if possible.
+                if (!mount || opened || Time.unscaledTime - _phaseAt <= 3f || _shownCrates.Contains(c) && Logic.Has(Item.Crowbar)) continue;
+                _shownCrates.Remove(c);
+                OpenCrate(c);
             }
         }
+
+        // Level 8: the mount and its sleeve are in the two crates of the game. A crate is there when the player has the item inside.
+        private bool HoldsMount(Component crate)
+        {
+            if (_case.Level != GameData.MountLevel || !Logic.HasStand(_case.Dragon)) return false;
+            if (Logic.HasFullMount(_case.Dragon)) return true;
+            var inside = crate.GetComponentsInChildren<Transform>(true).Where(t => t.parent != null && t.parent.name == "Contents" && t.gameObject.activeSelf).Select(t => t.name).ToList();
+            bool onlySleeve = inside.Any(n => n.StartsWith("Onahole", StringComparison.Ordinal)) && !inside.Any(n => n.StartsWith("MountFrame", StringComparison.Ordinal));
+            if (_cratesLogged.Add(crate.name)) Log("Level 8, " + crate.name + ": " + string.Join(", ", inside.ToArray()) + (onlySleeve ? ", hidden without the sleeve" : ""));
+            return !onlySleeve;
+        }
+
+        private readonly HashSet<string> _cratesLogged = new HashSet<string>();
+        private bool _openingCrate;
 
         private void OpenCrate(Component crate)
         {
@@ -190,7 +317,9 @@ namespace DnWArchipelago.Game
             Type toolType = G.Find("com.gatordragongames.washnwalk.tools.Tool");
             object crowbar = Resources.FindObjectsOfTypeAll(toolType).FirstOrDefault(t => t.name == "Crowbar");
             Log("Level 8: open " + crate.name + (crowbar == null ? " (no crowbar found)" : ""));
+            _openingCrate = true;
             try { G.Method(crate.GetType(), "Interact", toolType).Invoke(crate, new[] { crowbar }); } catch (Exception e) { Log("Crate: " + G.Inner(e)); }
+            finally { _openingCrate = false; }
         }
 
         // The models of the objects that the player does not have are hidden.
@@ -210,7 +339,7 @@ namespace DnWArchipelago.Game
             if (!Logic.Has(Item.Faucet))
                 foreach (Renderer r in Resources.FindObjectsOfTypeAll<Renderer>())
                     if (r != null && r.gameObject.scene.IsValid() && G.PathOf(r.transform).IndexOf("water_drip", StringComparison.OrdinalIgnoreCase) >= 0) now.Add(r);
-            if (!Run.Options.Adult)
+            if (!Run.Options.Adult || _case.Level != GameData.MountLevel && !Logic.HasFullMount(_case.Dragon))
                 foreach (Transform t in Resources.FindObjectsOfTypeAll<Transform>())
                     if (t != null && t.gameObject.scene.IsValid() && (t.name.StartsWith("MountFrame", StringComparison.Ordinal) || t.name.StartsWith("Onahole", StringComparison.Ordinal))) AddRenderers(now, t);
 
@@ -231,7 +360,7 @@ namespace DnWArchipelago.Game
 
         private void ClearLevelObjects()
         {
-            _kinds.Clear(); _hidden.Clear(); _openedCrates.Clear(); _shownCrates.Clear(); _boneScales.Clear();
+            _kinds.Clear(); _hidden.Clear(); _openedCrates.Clear(); _shownCrates.Clear(); _cratesLogged.Clear(); _boneScales.Clear();
             if (_body != null) { _body.Destroy(); _body = null; }
         }
 

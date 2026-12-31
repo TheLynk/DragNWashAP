@@ -9,8 +9,10 @@ from rule_builder.rules import And, CanReachLocation, CanReachRegion, Has, HasAl
 
 from . import items as i
 from . import locations as loc
-from .data import (ALEXANDER, BODY_PARTS, BOOT_LEVEL, CASES_BY_ID, DIRT, DRAGONS, ENDINGS, MIDDLE_DIRT_PERCENT,
-                   MOUNT_LEVEL, NOT_NEEDED_TO_FINISH, PICNIC_LEVEL, POSES, QUESTION_LEVEL, STICK_LEVEL, WOUND_LEVEL, LevelCase, dragon_poses)
+from .data import (ALEXANDER, BODY_PARTS, BOOT_LEVEL, CASES_BY_ID, DIRT, DRAGONS, ENDINGS, FINISH_DIRT_PERCENT,
+                   FINISH_DIRT_PERCENT_SEEN,
+                   MIDDLE_DIRT_PERCENT, MIDDLE_DIRT_PERCENT_TASK, MOUNT_LEVEL,
+                   PICNIC_LEVEL, POSES, QUESTION_LEVEL, STICK_LEVEL, WOUND_LEVEL, LevelCase, dragon_poses, hidden_zones)
 
 if TYPE_CHECKING:
     from .world import DragNWashWorld
@@ -89,22 +91,34 @@ def food(world: DragNWashWorld, name: str) -> Rule:
     return rule
 
 
-def half_wash(world: DragNWashWorld, case: LevelCase) -> Rule:
-    """The middle dialogue opens at 50%. Any zones that hold enough of the dirt are fine (section 7.2)."""
-    if case.id not in DIRT:
-        return wash(world, case, case.needed_zones)
+def enough_zones(world: DragNWashWorld, case: LevelCase, percent: int,
+                 hidden: frozenset[str] = frozenset()) -> Rule | None:
+    """Any zones that hold this part of the dirt of the level (section 7.2). None if no zones are enough.
+
+    hidden: zones that do not count.
+    """
     dirt: dict[str, int] = {}  # zone item -> dirt that it opens
     for zone, amount in zip(BODY_PARTS, DIRT[case.id]):
-        if amount:
+        if amount and zone not in hidden:
             item = i.zone_items(world, frozenset((zone,)), case.dragon)[0]
             dirt[item] = dirt.get(item, 0) + amount
     enough: list[frozenset[str]] = []  # the smallest sets only
     for size in range(1, len(dirt) + 1):
         for names in map(frozenset, combinations(dirt, size)):
-            if (100 * sum(dirt[name] for name in names) >= MIDDLE_DIRT_PERCENT * sum(dirt.values())
+            if (100 * sum(dirt[name] for name in names) >= percent * sum(DIRT[case.id])
                     and not any(smaller <= names for smaller in enough)):
                 enough.append(names)
-    return wash(world, case, frozenset()) & any_of(HasAll(*sorted(names)) for names in enough)
+    return any_of(HasAll(*sorted(names)) for names in enough) if enough else None
+
+
+def half_wash(world: DragNWashWorld, case: LevelCase) -> Rule:
+    """The middle dialogue opens at 50%, with the task of the level."""
+    if case.id in DIRT:
+        zones = enough_zones(world, case, MIDDLE_DIRT_PERCENT_TASK.get(case.id, MIDDLE_DIRT_PERCENT),
+                             hidden_zones(case.id, bool(world.options.adult_content)))
+        if zones is not None:
+            return wash(world, case, frozenset()) & zones
+    return wash(world, case, case.needed_zones)
 
 
 def completed(world: DragNWashWorld, case: LevelCase) -> Rule:
@@ -112,9 +126,12 @@ def completed(world: DragNWashWorld, case: LevelCase) -> Rule:
         return Has(i.GATE) & full_mount(world, case.dragon) & trust(world, case.dragon, 3)
     if case.level == PICNIC_LEVEL:
         return And(*(food(world, name) for name in loc.FOOD_CHECKS))
-    # The game removes the last dirt itself while the player rinses, so the minor zones are not needed.
-    zones = case.zones - NOT_NEEDED_TO_FINISH.get(case.id, frozenset())
-    return wash(world, case, zones) & Has(i.WATER_GUN)
+    # The game removes the last dirt itself while the player rinses, so the small zones are not needed.
+    if case.id in DIRT:
+        zones = enough_zones(world, case, FINISH_DIRT_PERCENT_SEEN.get(case.id, FINISH_DIRT_PERCENT))
+        if zones is not None:
+            return wash(world, case, frozenset()) & zones & Has(i.WATER_GUN)
+    return wash(world, case, case.zones) & Has(i.WATER_GUN)
 
 
 # ---------------------------------------------------------------- locations
@@ -141,8 +158,17 @@ def _create_case(world: DragNWashWorld, case: LevelCase) -> None:
         rules[loc.of(case, loc.MIDDLE)] = half_wash(world, case)
     if case.level == QUESTION_LEVEL:
         rules[loc.of(case, loc.QUESTIONS)] = half_wash(world, case)  # asked in the middle dialogue
-    for check in (*loc.STICK_CHECKS, loc.ALL_WOUNDS, *loc.WOUND_CHECKS, *loc.BOOT_CHECKS):
+    for check in (*loc.STICK_CHECKS, loc.ALL_STICKS, loc.ALL_WOUNDS, *loc.WOUND_CHECKS, *loc.BOOT_CHECKS, loc.ALL_BOOTS):
         rules[loc.of(case, check)] = Has(i.GATE) & task_tool(case)
+    # Only used with the per_level options.
+    for check in loc.case_reactions(case):
+        rules[loc.of(case, check)] = Has(i.GATE)
+    rules[loc.of(case, loc.FACE_SPRAYED)] = Has(i.GATE) & Has(i.WATER_GUN)
+    rules[loc.of(case, loc.MUSIC)] = Has(i.JUKEBOX)
+    for hand, dry, wet in loc.OUTLET_CHECKS:
+        rules[loc.of(case, hand)] = True_()
+        rules[loc.of(case, dry)] = Has(i.sponge_item(world, case.dragon))
+        rules[loc.of(case, wet)] = soap(world, case.dragon)
     for name, check in loc.FOOD_CHECKS.items():
         rules[loc.of(case, check)] = food(world, name)
     if world.options.adult_content:
@@ -174,15 +200,16 @@ def _create_case(world: DragNWashWorld, case: LevelCase) -> None:
 def _create_dragon(world: DragNWashWorld, dragon: str) -> None:
     """Checks that work in any level where you can touch this dragon (section 6.2)."""
     in_reach = Has(i.GATE)
-    checks: dict[str, Rule] = {loc.of(dragon, f"{part} Touched"): in_reach for part in BODY_PARTS}
-    checks[loc.of(dragon, "Heart Animation")] = in_reach
-    # The water reaction is only confirmed in washing levels.
-    checks[loc.of(dragon, "Face Sprayed")] = in_reach & Has(i.WATER_GUN) & any_of(
-        CanReachRegion(case.name) for case in world.cases if case.dragon == dragon and case.has_wash)
-    if world.options.pose_checks == "per_dragon":
-        checks |= {loc.of(dragon, pose): in_reach for pose in dragon_poses(dragon)}
-    if dragon == ALEXANDER:
-        checks[loc.SIT] = in_reach
+    checks: dict[str, Rule] = {}
+    if world.options.reaction_checks == "per_dragon":
+        checks |= {loc.of(dragon, check): in_reach for check in (*loc.TOUCHED, loc.HEART)}
+        # The water reaction is only confirmed in washing levels.
+        checks[loc.of(dragon, loc.FACE_SPRAYED)] = in_reach & Has(i.WATER_GUN) & any_of(
+            CanReachRegion(case.name) for case in world.cases if case.dragon == dragon and case.has_wash)
+        if world.options.pose_checks == "per_dragon":
+            checks |= {loc.of(dragon, pose): in_reach for pose in dragon_poses(dragon)}
+        if dragon == ALEXANDER:
+            checks[loc.SIT] = in_reach
 
     adult_level = any_of(CanReachRegion(case.name) for case in world.cases
                          if case.dragon == dragon and case.has_wash and case.adult_touch)
@@ -206,15 +233,17 @@ def _create_run(world: DragNWashWorld) -> None:
         return any_of(one(dragon) for dragon in DRAGONS) if per_dragon_sponge else one(world.starting_dragon)
 
     checks: dict[str, Rule] = {
-        loc.MUSIC: Has(i.JUKEBOX),
         loc.GATE_BUTTON: Has(i.GATE),
         loc.CRATES[0]: Has(i.CRATE) & Has(i.CROWBAR),
         loc.CRATES[1]: Has(i.CRATE, 2) & Has(i.CROWBAR),
         loc.STORE_FEATHER: HasAll(i.PHOENIX_FEATHER, i.TRASH_CAN),
     }
-    for hand, dry, wet in loc.OUTLET_CHECKS:
-        checks |= {hand: True_(), dry: with_sponge(False), wet: with_sponge(True)}
-    if world.options.pose_checks == "once":
+    if world.options.music_checks == "once":
+        checks[loc.MUSIC] = Has(i.JUKEBOX)
+    if world.options.outlet_checks == "once":
+        for hand, dry, wet in loc.OUTLET_CHECKS:
+            checks |= {hand: True_(), dry: with_sponge(False), wet: with_sponge(True)}
+    if world.options.reaction_checks == "per_dragon" and world.options.pose_checks == "once":
         for pose in POSES:
             checks[pose] = Has(i.GATE) & any_of(
                 CanReachRegion(dragon) for dragon in DRAGONS if pose in dragon_poses(dragon))
@@ -223,13 +252,11 @@ def _create_run(world: DragNWashWorld) -> None:
 
 
 def _create_goal(world: DragNWashWorld) -> None:
-    """Section 4. A level counts once, with any of its route versions."""
+    """Section 4. Each route version of a level counts."""
     options = world.options
     if options.goal == "number_levels":
-        for level_name in dict.fromkeys(case.level_name for case in world.cases):
-            event = loc.create_event(world, f"{level_name} Counted", LEVEL_COMPLETED, "Menu")
-            world.set_rule(event, any_of(CanReachLocation(loc.of(case, loc.COMPLETED), case.name)
-                                         for case in world.cases if case.level_name == level_name))
+        for case in world.cases:
+            world.set_rule(loc.create_event(world, f"{case.name} Counted", LEVEL_COMPLETED, case.name), completed(world, case))
         world.set_completion_rule(Has(LEVEL_COMPLETED, options.levels_required.value))
         return
 

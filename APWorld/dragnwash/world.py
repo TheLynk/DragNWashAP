@@ -53,7 +53,7 @@ class DragNWashWorld(World):
                        f"but the host requires at least {minimum}. Using {minimum}.")
             options.clean_percent_step.value = minimum
 
-        level_count = len({case.level for case in self.cases})
+        level_count = len(self.cases)  # each route version counts
         if options.goal == "number_levels" and options.levels_required > level_count:
             self._warn(f"levels_required is {options.levels_required.value}, "
                        f"but this game has {level_count} levels. Using {level_count}.")

@@ -5,9 +5,10 @@ from typing import TYPE_CHECKING
 
 from BaseClasses import Location
 
-from .data import (ALEXANDER, BODY_PARTS, BOOT_LEVEL, CASES, DRAGONS, GAME_NAME, MOUNT_LEVEL, NO_VISIBLE_DIRT, OUTLET_ACTIONS,
+from .data import (ALEXANDER, BODY_PARTS, BOOT_LEVEL, CASES, DRAGONS, GAME_NAME, MOUNT_LEVEL, OUTLET_ACTIONS,
                    OUTLETS, PAWS, PICNIC_FOODS, PICNIC_LEVEL, POSES, QUESTION_LEVEL, SINGLE_PAWS, STICK_LEVEL, STICKS,
-                   WOUND_LEVEL, WOUNDS, ZONE_IDS, LevelCase, dragon_poses)
+                   WOUND_LEVEL, WOUNDS, ZONE_IDS, LevelCase, dragon_poses,
+                   hidden_zones)
 
 if TYPE_CHECKING:
     from .world import DragNWashWorld
@@ -31,6 +32,13 @@ MIDDLE = "Middle Dialogue"
 ENDING = "Ending Dialogue"
 SIMPLE_DIALOGUE = "Dialogue"
 
+# Checks of each level with reaction_checks, outlet_checks and music_checks on per_level.
+SAT_DOWN = "Sat Down"
+HEART = "Heart Animation"
+FACE_SPRAYED = "Face Sprayed"
+TOUCHED = tuple(f"{part} Touched" for part in BODY_PARTS)
+ALL_OUTLET_CHECKS = tuple(name for names in OUTLET_CHECKS for name in names)
+
 # (censored, uncensored)
 FINISH = ("Bonus", "Special Finish")
 MOUNT_USED = ("Stand Used", "Mount Used")
@@ -39,6 +47,8 @@ INTIMATE_UNIFIED = ("Private Area", "Genitals")
 INTIMATE_PARTS = (("Private Area A", "Dick"), ("Private Area B", "Left Ball"), ("Private Area C", "Right Ball"))
 
 STICK_CHECKS = tuple(f"Stick {n} Thrown Away" for n in range(1, STICKS + 1))
+ALL_STICKS = "All Sticks Thrown Away"
+ALL_BOOTS = "All Boots Thrown Away"
 ALL_WOUNDS = "All Wounds Bandaged"
 WOUND_CHECKS = tuple(f"Wound {n} Bandaged" for n in range(1, WOUNDS + 1))
 BOOT_CHECKS = ("First Boot Thrown Away", "Second Boot Thrown Away")
@@ -89,6 +99,22 @@ def case_check_exists(case: LevelCase, check: str) -> bool:
     return True
 
 
+def case_reactions(case: LevelCase) -> dict[str, int]:
+    """The touch and position checks of a level, with their ID offset."""
+    if not case.has_wash and case.level != PICNIC_LEVEL:
+        return {}
+    checks = {name: 20 + offset for offset, name in enumerate(TOUCHED)}
+    if case.level == WOUND_LEVEL:
+        return checks  # the positions of the wounded Conrad are not confirmed
+    checks |= {pose: 10 + POSES.index(pose) for pose in dragon_poses(case.dragon)}
+    if case.dragon == ALEXANDER:
+        checks[SAT_DOWN] = 17
+    checks[HEART] = 18
+    if case.has_wash:
+        checks[FACE_SPRAYED] = 19
+    return checks
+
+
 def _build_table() -> dict[str, int]:
     """Every location name with its fixed ID. IDs must never change after a public release.
 
@@ -113,10 +139,14 @@ def _build_table() -> dict[str, int]:
         for offset, check in enumerate(_CASE_CHECKS):
             if case_check_exists(case, check):
                 table[of(case, check)] = first_id + offset
+        for check, offset in case_reactions(case).items():
+            table[of(case, check)] = first_id + offset
+        table[of(case, MUSIC)] = first_id + 27
+        add(first_id + 30, *(of(case, check) for check in ALL_OUTLET_CHECKS))
         tasks = {
-            STICK_LEVEL: STICK_CHECKS,
+            STICK_LEVEL: (*STICK_CHECKS, ALL_STICKS),
             WOUND_LEVEL: (ALL_WOUNDS, *WOUND_CHECKS),
-            BOOT_LEVEL: BOOT_CHECKS,
+            BOOT_LEVEL: (*BOOT_CHECKS, ALL_BOOTS),
             MOUNT_LEVEL: MOUNT_ASSEMBLED,
             QUESTION_LEVEL: (QUESTIONS,),
             PICNIC_LEVEL: (BASKET, *FOOD_CHECKS.values()),
@@ -125,7 +155,7 @@ def _build_table() -> dict[str, int]:
 
     # Checks of the run: 40000
     add(40000, MUSIC, GATE_BUTTON, *CRATES, STORE_FEATHER, SIT)
-    add(40010, *(name for names in OUTLET_CHECKS for name in names))
+    add(40010, *ALL_OUTLET_CHECKS)
     add(40020, *POSES)
 
     # Checks of each dragon: 41000, 42000, 43000
@@ -135,7 +165,7 @@ def _build_table() -> dict[str, int]:
             if pose in dragon_poses(dragon):
                 table[of(dragon, pose)] = first_id + offset
         add(first_id + 20, *(of(dragon, f"{part} Touched") for part in BODY_PARTS))
-        add(first_id + 40, of(dragon, "Heart Animation"), of(dragon, "Face Sprayed"))
+        add(first_id + 40, of(dragon, HEART), of(dragon, FACE_SPRAYED))
         for offset, action in enumerate(("Touched", "Sprayed")):
             for part_offset, names in enumerate((INTIMATE_UNIFIED, *INTIMATE_PARTS)):
                 add(first_id + 60 + 10 * offset + 2 * part_offset, *(of(dragon, f"{name} {action}") for name in names))
@@ -176,12 +206,12 @@ def case_locations(world: DragNWashWorld, case: LevelCase) -> Iterator[str]:
             yield of(case, dialogue)
 
     if case.level == STICK_LEVEL:
-        yield from (of(case, check) for check in STICK_CHECKS)
+        yield from (of(case, check) for check in (*STICK_CHECKS, ALL_STICKS))
     elif case.level == WOUND_LEVEL:
-        checks = WOUND_CHECKS if options.wound_checks == "split" else (ALL_WOUNDS,)
+        checks = (*WOUND_CHECKS, ALL_WOUNDS) if options.wound_checks == "split" else (ALL_WOUNDS,)
         yield from (of(case, check) for check in checks)
     elif case.level == BOOT_LEVEL:
-        yield from (of(case, check) for check in BOOT_CHECKS)
+        yield from (of(case, check) for check in (*BOOT_CHECKS, ALL_BOOTS))
     elif case.level == MOUNT_LEVEL:
         yield of(case, adult_name(world, MOUNT_ASSEMBLED))
     elif case.level == QUESTION_LEVEL:
@@ -189,6 +219,13 @@ def case_locations(world: DragNWashWorld, case: LevelCase) -> Iterator[str]:
     elif case.level == PICNIC_LEVEL:
         yield of(case, BASKET)
         yield from (of(case, check) for check in FOOD_CHECKS.values())
+
+    if options.reaction_checks == "per_level":
+        yield from (of(case, check) for check in case_reactions(case))
+    if options.music_checks == "per_level":
+        yield of(case, MUSIC)
+    if options.outlet_checks == "per_level":
+        yield from (of(case, check) for check in ALL_OUTLET_CHECKS)
 
     if options.adult_content:
         if case.finish:
@@ -205,8 +242,8 @@ def clean_locations(world: DragNWashWorld, case: LevelCase) -> Iterator[tuple[st
     steps = [100] if options.clean_checks == "zones" else percents(options.clean_percent_step.value)
     grouped = options.paw_unlock == "grouped"
     zones = [None] if options.clean_checks == "global" else check_zones(case, grouped)
-    # Retired in 0.1.9. The names stay in the ID table for the older games.
-    retired = NO_VISIBLE_DIRT.get(case.id, frozenset())
+    # Retired in 0.1.9 to 0.1.11. The names stay in the ID table for the older games.
+    retired = hidden_zones(case.id, bool(options.adult_content))
     if grouped and retired.issuperset(case.zones.intersection(SINGLE_PAWS)):
         retired |= {PAWS}
     zones = [zone for zone in zones if zone not in retired]

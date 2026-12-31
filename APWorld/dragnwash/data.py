@@ -150,43 +150,64 @@ CASES: tuple[LevelCase, ...] = (
 )
 CASES_BY_ID = {case.id: case for case in CASES}
 
-# Dirt of each zone at the start of the level, in measured texels, in the order of BODY_PARTS.
-# Level 6 is not measured yet.
-_DIRT_11 = (1858, 0, 691, 856, 1, 1, 0)
-_DIRT_13 = (887, 9, 1738, 1785, 0, 0, 0)
-_DIRT_14 = (893, 0, 225, 223, 214, 213, 106)
-_DIRT_15 = (328, 962, 105, 188, 296, 417, 1293)
+# Dirt of each zone at the start of the level: number of dirty points x strength of the dirt / 100, in the order of
+# BODY_PARTS. Measured in the game in all levels (section 6.3). The bar of the game follows the strength.
+_DIRT_11 = (4123, 0, 1649, 2020, 3, 2, 0)
+_DIRT_13 = (473, 3, 1118, 1110, 0, 0, 0)  # head: from the bar, which shows 82.4% with the two paws clean
+_DIRT_14 = (1722, 0, 571, 566, 543, 540, 192)
+_DIRT_15 = (477, 1799, 195, 345, 638, 820, 2678)
 DIRT: dict[int, tuple[int, ...]] = {
-    1: (5, 2, 1809, 1871, 3035, 3170, 329),
-    2: (333, 0, 130, 161, 151, 0, 334),
-    3: (7, 29, 13, 11, 17, 0, 37),
-    4: (203, 541, 61, 62, 97, 94, 81),
-    5: (2459, 215, 396, 327, 466, 273, 1583),
-    6: (2, 1404, 0, 0, 54, 77, 0),
-    7: (644, 0, 375, 348, 0, 0, 0),
-    9: (321, 24, 25, 75, 92, 92, 0),
-    11: _DIRT_11, 12: _DIRT_11, 13: _DIRT_11,
-    14: (432, 90, 94, 0, 0, 0, 0),
-    15: _DIRT_13, 16: _DIRT_13, 17: _DIRT_13,
-    18: _DIRT_14, 19: _DIRT_14,
-    20: (860, 1614, 67, 10, 0, 0, 1),
-    21: _DIRT_15, 22: _DIRT_15,
+    1: (12, 5, 4480, 4632, 7485, 7931, 650),
+    2: (657, 0, 267, 299, 294, 0, 620),
+    3: (8, 33, 16, 10, 19, 0, 49),
+    4: (195, 577, 63, 68, 119, 113, 67),
+    5: (3429, 239, 508, 352, 652, 295, 2103),
+    6: (4, 2242, 0, 0, 67, 73, 0),
+    7: (1033, 0, 799, 778, 0, 0, 0),
+    9: (463, 32, 31, 81, 131, 144, 0),
+    11: _DIRT_11,
+    12: _DIRT_11,
+    13: _DIRT_11,
+    14: (625, 133, 136, 0, 0, 0, 0),
+    15: _DIRT_13,
+    16: _DIRT_13,
+    17: _DIRT_13,
+    18: _DIRT_14,
+    19: _DIRT_14,
+    20: (1030, 2119, 103, 15, 0, 0, 2),
+    21: _DIRT_15,
+    22: _DIRT_15,
 }
-# The middle dialogue opens when the game shows 50% clean. The player cannot clean a zone perfectly,
-# and the bar of the game is a little behind the measured dirt, so the logic asks for more.
-MIDDLE_DIRT_PERCENT = 65
+# The middle dialogue opens when the game shows 50% clean. The logs show up to 3 points of difference with the table
+# around this value when the zones are clean, so the logic asks for a little more.
+MIDDLE_DIRT_PERCENT = 53
+# With bandages (Conrad 2) or boots (Alexander 2), the task gives 25% and the wash gives the other 75%. The task is
+# always possible here, because the wash needs its item too. So the dialogue opens when a third of the dirt is gone.
+MIDDLE_DIRT_PERCENT_TASK: dict[int, int] = {5: 38, 6: 38}
 
 NO_VISIBLE_DIRT: dict[int, frozenset[str]] = {
-    # The game has some dirt here, but the player sees none. The zones stay in the logic, with no clean check.
+    # The game has some dirt here, but the player sees none. The zones stay in the logic to finish the level,
+    # with no clean check, and they do not help to open the middle dialogue.
+    3: _zones(BELLY),  # one small spot on the right side, the rest on the private part
     6: _zones(HEAD, *BACK_PAWS),
 }
-
-# The game removes the last dirt itself while the player rinses. These zones give checks, but a player finished
-# the level without them, or they hold less than 1% of the dirt. Key: case ID.
-NOT_NEEDED_TO_FINISH: dict[int, frozenset[str]] = {
-    3: _zones(BELLY),
-    6: _zones(HEAD),  # 0.1% of the dirt of the level
+# The same with adult_content off: all the dirt of this zone is on a part that the mod hides.
+NO_VISIBLE_DIRT_CENSORED: dict[int, frozenset[str]] = {
+    20: _zones(BELLY),
 }
+
+
+def hidden_zones(case_id: int, adult: bool) -> frozenset[str]:
+    """Zones of a level with dirt that the player does not see."""
+    zones = NO_VISIBLE_DIRT.get(case_id, frozenset())
+    return zones if adult else zones | NO_VISIBLE_DIRT_CENSORED.get(case_id, frozenset())
+
+
+# The game removes the last dirt itself at the end of the rinse, when 20% of the dirt or less is left (limit of the
+# game: 0.2). Seen in the game with 16.6% left (Ryan 2 without the head). So the open zones must hold this part.
+FINISH_DIRT_PERCENT = 83
+# Ryan 5: the player saw the bar at 82.4% and finished the level without the head. The number is exact, so less margin is enough.
+FINISH_DIRT_PERCENT_SEEN: dict[int, int] = {15: 82, 16: 82, 17: 82}
 
 STICK_LEVEL = 2
 WOUND_LEVEL = 5

@@ -19,7 +19,7 @@ namespace DnWArchipelago.Game
         private readonly List<LogLine> _lines = new List<LogLine>();
         private readonly ConfigEntry<string> _host, _slot, _password, _menuKey, _language;
         private readonly ConfigEntry<int> _chatLines, _zoneFull;
-        private readonly ConfigEntry<bool> _showChat, _showCounter;
+        private readonly ConfigEntry<bool> _showChat, _showCounter, _showPercent, _showLocked, _background;
         private string _scene = "", _toast;
         private float _toastUntil, _nextLanguage;
         private bool _patched;
@@ -49,6 +49,9 @@ namespace DnWArchipelago.Game
             _showChat = mod.Config.Bind("Interface", "ShowLog", true, "Shows the Archipelago messages at the bottom left (read only).");
             _chatLines = mod.Config.Bind("Interface", "LogLines", 8, "Number of messages at the bottom left.");
             _showCounter = mod.Config.Bind("Interface", "ShowCounter", true, "Shows the checks left in this level at the top right.");
+            _showPercent = mod.Config.Bind("Interface", "ShowCleanPercent", true, "Shows the percentage on the clean bar of the game.");
+            _showLocked = mod.Config.Bind("Interface", "GreyLockedZones", true, "During the wash, the locked zones of the dragon are grey.");
+            _background = mod.Config.Bind("Interface", "RunInBackground", true, "The game keeps running when its window loses the focus.");
             _language = mod.Config.Bind("Interface", "Language", "auto", "auto = the language of DragNWashLocalization, or English. Or en, fr...");
             _zoneFull = mod.Config.Bind("Checks", "ZoneCleanPercent", 80, "Measured clean percentage of a zone that counts as 100 %.");
 
@@ -95,11 +98,20 @@ namespace DnWArchipelago.Game
         public void Update()
         {
             if (!_patched && G.Find(G.StateName) != null) { _patched = true; ApplyPatches(); }
-            if (Time.unscaledTime >= _nextLanguage) { _nextLanguage = Time.unscaledTime + 2f; UpdateLanguage(); }
+            if (Time.unscaledTime >= _nextLanguage)
+            {
+                _nextLanguage = Time.unscaledTime + 2f;
+                UpdateLanguage();
+                if (_background.Value && !Application.runInBackground) { Application.runInBackground = true; Log("The game keeps running in the background."); }
+            }
             _ap.Pump();
             UpdateUi();
             UpdateFlow();
+            UpdateTour(); // Measure
+            Safe("scene", WatchScene); // SceneTest
             if (_phase != Phase.Playing || Run == null) return;
+            KeepLockedZones();
+            Safe("bar", FinishBar);
             UpdateSignals();
             if (_phase == Phase.Playing) { UpdateLocks(); UpdateEffects(); }
         }

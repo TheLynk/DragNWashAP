@@ -146,6 +146,7 @@ public static class CoreTests
 
         run.CompleteLevel(first);
         Ok(run.LevelsCompleted == 1 && !run.IsGoalDone, "level 1 completed, goal " + run.GoalProgress + " / " + run.GoalTotal);
+        { long[] two = { Loc.Case(GameData.CaseById(15), Loc.Completed), Loc.Case(GameData.CaseById(17), Loc.Completed) }; foreach (long id in two) run.Save.Checked.Add(id); Ok(run.LevelsCompleted == 3, "two versions of Ryan 5 count as two levels"); foreach (long id in two) run.Save.Checked.Remove(id); }
         Wait(ap, () => false, 2);
         int refillsBefore = refills, count = run.ReceivedCount;
         ap.Disconnect();

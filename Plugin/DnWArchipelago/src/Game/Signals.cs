@@ -16,7 +16,7 @@ namespace DnWArchipelago.Game
     {
         private Body _body;
         private string _dragonState = "";
-        private float _nextMeasure, _nextTasks, _debrisStart, _taskBefore = -1f;
+        private float _nextMeasure, _nextTasks, _tasksAt, _debrisStart, _taskBefore = -1f;
         private bool _tasksReady, _measureFailed, _splashHooked;
         private int _tasksDone = -1, _taskWanted = -1, _thrown, _thrownUsed;
         private bool _litterHeld;
@@ -29,7 +29,7 @@ namespace DnWArchipelago.Game
         private readonly Dictionary<Component, float> _buttons = new Dictionary<Component, float>();
         private readonly Component[] _sparks = new Component[3];    // VisualEffect (VFX Graph), not ParticleSystem
         private readonly bool[] _sparksOn = new bool[3];
-        private readonly HashSet<string> _barksSeen = new HashSet<string>();
+        private readonly HashSet<string> _barksSeen = new HashSet<string>(), _barksLogged = new HashSet<string>();
         private readonly Dictionary<string, bool> _flagsSeen = new Dictionary<string, bool>();
         private string _zoneText = "";
         private readonly Dictionary<Zone, int> _rubs = new Dictionary<Zone, int>();
@@ -38,7 +38,7 @@ namespace DnWArchipelago.Game
         private void StartSignals()
         {
             _dragonState = ""; _tasksReady = false; _debrisStart = 0f; _taskBefore = -1f; _tasksDone = -1; _taskWanted = -1; _thrown = 0; _thrownUsed = 0; _litterHeld = false; _runner = null; _nodes.Clear(); _node = ""; _hand = null; _lastTouch = -1;
-            _barksSeen.Clear(); _flagsSeen.Clear(); _zoneText = ""; _measureFailed = false; Logic.FullBarCase = 0; _rubs.Clear();
+            _barksSeen.Clear(); _flagsSeen.Clear(); _hiddenCase = 0; _hiddenSince = 0f; _zoneText = ""; _measureFailed = false; Logic.FullBarCase = 0; Logic.TalkCase = 0; _bars = null; _washText = ""; _lastBar = _loggedBar = 0f; _rubs.Clear(); _edgeRubs.Clear(); _edgeCleaned.Clear();
             _buttons.Clear();
             foreach (Component b in G.InScene("InteractableJukebox").Concat(G.InScene("InteractableDismissButton"))) _buttons[b] = G.Float(b, "lastInteractTime");
             Component[] all = G.InScene("UnityEngine.VFX.VisualEffect").ToArray();
@@ -103,14 +103,19 @@ namespace DnWArchipelago.Game
             if (!_case.HasWash || !Washing || _measureFailed || Time.unscaledTime < _nextMeasure) return;
             _nextMeasure = Time.unscaledTime + 0.5f;
 
-            float bar = G.Float(G.Get(G.Get(G.State, "cleanEvaluate"), "currentEvaluation"), "cleanPercentage", -1f);
+            float bar = ReadBar();
             if (bar > 0f) Run.CheckClean(_case, 0, Mathf.FloorToInt(bar * 100f + 0.01f));
+            ReadTalkBar();
             if (!_body.Measure()) { _measureFailed = true; Log("ERROR: the dirt of the zones cannot be read"); return; }
+
+            MeasureWash(bar); // Measure
 
             var dirty = new Dictionary<Zone, int>();
             var cleaned = new Dictionary<Zone, int>();
             for (int i = 0; i < _body.Dirty.Length; i++)
             {
+                // Adult content off: the player does not see this dirt. The other dirt of the belly decides alone.
+                if (!Run.Options.Adult && (BodyZone)i == BodyZone.Intimate && _body.Dirty[(int)BodyZone.Body] > 0) continue;
                 Zone z = Body.ToZone((BodyZone)i);
                 int d, c; dirty.TryGetValue(z, out d); cleaned.TryGetValue(z, out c);
                 dirty[z] = d + _body.Dirty[i]; cleaned[z] = c + _body.Cleaned[i];
@@ -127,7 +132,7 @@ namespace DnWArchipelago.Game
             foreach (var id in GameData.ZoneIds)
             {
                 if ((_case.Zones & id.Key) == 0) continue;
-                int p = IsRubbed(id.Key) ? 100 : ZonePercent(dirty[id.Key], cleaned[id.Key], bar);
+                int p = IsRubbed(id.Key) || IsStuck(id.Key, dirty[id.Key], cleaned[id.Key]) ? 100 : ZonePercent(dirty[id.Key], cleaned[id.Key], bar);
                 text.Add(id.Key + " " + p + "% of " + dirty[id.Key]);
                 if (p > 0 && Logic.HasZone(id.Key, _case.Dragon)) Run.CheckClean(_case, id.Value, p);
             }
@@ -138,18 +143,69 @@ namespace DnWArchipelago.Game
                 if (p > 0) Run.CheckClean(_case, GameData.GroupedPawsId, p);
             }
             string all = string.Join(", ", text.ToArray());
+            HelpHiddenDirt(bar, dirty, cleaned, all);
             if (bar >= 0.999f && Logic.FullBarCase != _case.Id)
             {
                 // The zones here show how much dirt the game removes itself. Needed to correct the rules.
                 Logic.FullBarCase = _case.Id;
                 string locked = string.Join(", ", GameData.ZoneIds.Keys.Where(z => (_case.NeededZones & z) != 0 && !Logic.HasZone(z, _case.Dragon)).Select(z => z.ToString()).ToArray());
-                Log("Bar full: locked zones [" + locked + "], limits of the game " + G.GetStatic("LevelEvaluator", "allCleanThreshold") + " / " + G.GetStatic("LevelEvaluator", "lazyCleaned") + ", last read [" + _zoneText + "], now " + all);
+                Log("Bar full: " + (_lastBar * 100f).ToString("0.0") + "% just before, locked zones [" + locked + "], limits of the game " + G.GetStatic("LevelEvaluator", "allCleanThreshold") + " / " + G.GetStatic("LevelEvaluator", "lazyCleaned") + ", last read [" + _zoneText + "], now " + all);
             }
-            if (all != _zoneText && Rate("zones", 10f)) { _zoneText = all; Log("Clean: bar " + (bar * 100f).ToString("0.0") + "%, " + all); }
+            if (bar < 0.999f) _lastBar = bar;
+            if ((all != _zoneText || Mathf.Abs(bar - _loggedBar) >= 0.01f) && Rate("zones", 10f)) { _zoneText = all; _loggedBar = bar; Log("Clean: bar " + (bar * 100f).ToString("0.0") + "%, " + all); }
         }
 
         // The player sees no dirt on these zones. So the check comes when the wet sponge rubs the zone for about one second.
-        private bool CanRub(Zone zone) { Zone z; return GameData.RubToClean.TryGetValue(_case.Id, out z) && (z & zone) != 0; }
+        private float _lastBar, _loggedBar;
+        private Component _bars;
+        /// <summary>The bars at the top of the screen, or null.</summary>
+        private Component Bars
+        {
+            get
+            {
+                if (_bars == null && Rate("bars", 0.5f)) _bars = G.InScene("UiProgressBars").FirstOrDefault(b => b.gameObject.activeInHierarchy);
+                return _bars;
+            }
+        }
+
+        // The game shows "needs to talk": the middle dialogue is open, even when the rules ask for more zones.
+        private void ReadTalkBar()
+        {
+            if (Logic.TalkCase == _case.Id) return;
+            if (Bars == null || G.Float(G.Get(Bars, "talkBar"), "_progressTarget") < 0.5f) return;
+            Logic.TalkCase = _case.Id;
+            Log("The dragon wants to talk: " + _zoneText);
+        }
+
+        // ---- dirt on the intimate part, with adult content off
+
+        private float _hiddenSince;
+        private int _hiddenCase;
+
+        /// <summary>The player cannot see or reach all of the hidden dirt, but the bar counts it. So a level could stay below the limit
+        /// of the game. When all the other open zones are clean and the bar does not fill in ten seconds, the mod cleans the rest.</summary>
+        private void HelpHiddenDirt(float bar, Dictionary<Zone, int> dirty, Dictionary<Zone, int> cleaned, string all)
+        {
+            Zone hidden;
+            if (Run.Options.Adult || !GameData.RubToCleanCensored.TryGetValue(_case.Id, out hidden) || _hiddenCase == _case.Id) return;
+            // The rules decide which zones are enough to finish. A locked zone that is not needed does not stop the help.
+            bool ready = bar >= 0f && bar < 0.999f && Run.IsDone(Loc.Case(_case, Loc.Middle)) && Logic.CanDoIn(_case, Loc.Case(_case, Loc.Completed));
+            foreach (Zone z in GameData.BodyParts)
+            {
+                if (!ready || (_case.NeededZones & z) == 0 || !Logic.HasZone(z, _case.Dragon)) continue;
+                int d, c; dirty.TryGetValue(z, out d); cleaned.TryGetValue(z, out c);
+                ready = (hidden & z) != 0 || d == 0 || ZonePercent(d, c, bar) >= 100;
+            }
+            if (!ready) { _hiddenSince = 0f; return; }
+            if (_hiddenSince == 0f) { _hiddenSince = Time.unscaledTime; return; }
+            if (Time.unscaledTime - _hiddenSince < 10f) return;
+            _hiddenCase = _case.Id;
+            Log("Hidden dirt: the mod cleans the rest, bar " + (bar * 100f).ToString("0.0") + "%, " + all);
+            Component cheat = G.InScene("InstantCleanDragonCheat").FirstOrDefault();
+            if (cheat != null) G.Call(cheat, "OnClicked"); else G.CallStatic(G.StateName, "SparkleClean");
+        }
+
+        private bool CanRub(Zone zone) { return (GameData.HiddenZones(_case.Id, Run.Options.Adult) & zone) != 0; }
         private bool IsRubbed(Zone zone) { int n; return CanRub(zone) && _rubs.TryGetValue(zone, out n) && n >= 10; }
 
         private void Rub(Zone zone)
@@ -162,12 +218,40 @@ namespace DnWArchipelago.Game
             if (n + 1 == 10) Log("Rubbed: " + zone);
         }
 
+        // ---- a stain that crosses the edge of a locked zone
+
+        private readonly Dictionary<Zone, int> _edgeRubs = new Dictionary<Zone, int>(), _edgeCleaned = new Dictionary<Zone, int>();
+        private float _nextEdgeRub;
+
+        private bool SomeZoneLocked { get { return GameData.BodyParts.Any(z => (_case.NeededZones & z) != 0 && !Logic.HasZone(z, _case.Dragon)); } }
+
+        private void RubEdge(Zone zones)
+        {
+            if (!Washing || Time.unscaledTime < _nextEdgeRub) return;
+            _nextEdgeRub = Time.unscaledTime + 0.1f;
+            foreach (Zone z in GameData.BodyParts) if ((zones & z) != 0) { int n; _edgeRubs.TryGetValue(z, out n); _edgeRubs[z] = n + 1; }
+        }
+
+        /// <summary>True when the wet sponge rubs an open zone for about four seconds and no more dirt goes away, because the rest is
+        /// behind a locked zone. At least a third of the zone must be clean.</summary>
+        private bool IsStuck(Zone zone, int dirty, int cleaned)
+        {
+            int before, n;
+            if (!SomeZoneLocked || !Logic.HasZone(zone, _case.Dragon) || cleaned * 3 < dirty || cleaned == 0) return false;
+            if (!_edgeCleaned.TryGetValue(zone, out before) || cleaned > before) { _edgeCleaned[zone] = cleaned; _edgeRubs[zone] = 0; return false; }
+            if (!_edgeRubs.TryGetValue(zone, out n) || n < 40) return false;
+            if (n < 100000) { _edgeRubs[zone] = 100000; Log("Edge of a locked zone: " + zone + " counts as clean, " + cleaned + " of " + dirty); }
+            return true;
+        }
+
         // The mod sees some dirt that the player cannot reach, so a zone is clean a little before 100 %.
         private int ZonePercent(int dirty, int cleaned, float bar)
         {
             if (dirty == 0) return 0;
             if (bar >= 0.999f || dirty - cleaned <= 2 && cleaned > 0) return 100;
-            return Mathf.Min(100, Mathf.FloorToInt(100f * cleaned / dirty * 100f / Mathf.Clamp(_zoneFull.Value, 10, 100)));
+            // With a locked zone next to it, the player cannot reach all of a stain that crosses the edge.
+            int full = SomeZoneLocked ? Mathf.Min(_zoneFull.Value, 60) : _zoneFull.Value;
+            return Mathf.Min(100, Mathf.FloorToInt(100f * cleaned / dirty * 100f / Mathf.Clamp(full, 10, 100)));
         }
 
         // ------------------------------------------------------------ dialogues
@@ -193,7 +277,8 @@ namespace DnWArchipelago.Game
         private void DialogueDone(string n)
         {
             if (n.Contains("intro")) Run.Check(Loc.Case(_case, Loc.Intro), Loc.Case(_case, Loc.SimpleDialogue));
-            else if (n.Contains("required")) Run.Check(Loc.Case(_case, Loc.Middle));
+            // Alexander 5 on the Ryan + Conrad route has its own middle dialogue, with the romance choice.
+            else if (n.Contains("required") || n == "alexander_5_romance_route") Run.Check(Loc.Case(_case, Loc.Middle));
             else if (n.Contains("outro")) Run.Check(Loc.Case(_case, Loc.Ending));
             if (_case.Level == GameData.QuestionLevel && n == "alexander_questions") Run.Check(Loc.Case(_case, Loc.Questions));
             if (_case.Level != GameData.PicnicLevel) return;
@@ -212,7 +297,14 @@ namespace DnWArchipelago.Game
             AddBark(now, G.Get(barker, "baseMachine"));
             var flinches = G.Get(barker, "flinchMachines") as IEnumerable;
             if (flinches != null) foreach (object m in flinches) AddBark(now, m);
-            foreach (string bark in now) if (!_barksSeen.Contains(bark)) Bark(bark);
+            // The bark of Conrad on his back does not have the name of the one of Ryan. The animations of both have "rollover" in their name.
+            if (RollsOver(barker)) now.Add("rollover");
+            foreach (string bark in now)
+            {
+                if (_barksSeen.Contains(bark)) continue;
+                if (_barksLogged.Add(_case.Dragon + bark)) Log("Bark: " + bark);
+                Bark(bark);
+            }
             _barksSeen.Clear();
             _barksSeen.UnionWith(now);
         }
@@ -223,7 +315,21 @@ namespace DnWArchipelago.Game
             if (bark == null) return;
             if (bark.GetType().Name == "DragonBarkAnimationPlayVFX" && Convert.ToString(G.Get(bark, "description")) == "rubbed!") { list.Add("heart"); return; }
             string name = Convert.ToString(G.Get(bark, "boolName"));
-            if (name.Length > 0) list.Add(name);
+            if (name.Length == 0) return;
+            string text = (name + " " + Convert.ToString(G.Get(bark, "description"))).ToLowerInvariant();
+            list.Add(text.Contains("rollover") || text.Contains("rolling over") ? "rollover" : name);
+        }
+
+        private static bool RollsOver(object barker)
+        {
+            var animator = G.Get(barker, "animator") as Animator;
+            if (animator == null) return false;
+            foreach (AnimatorClipInfo info in animator.GetCurrentAnimatorClipInfo(0))
+            {
+                string clip = info.clip == null ? "" : info.clip.name.ToLowerInvariant();
+                if (info.weight > 0.5f && clip.Contains("rollover") && !clip.Contains("exit")) return true;
+            }
+            return false;
         }
 
         private void Bark(string bark)
@@ -238,13 +344,13 @@ namespace DnWArchipelago.Game
                 case "TailRaise": PoseDone(Pose.Tail); break;
                 case "rollover": PoseDone(Pose.Rolled); break;
                 case "Kneel": PoseDone(Pose.HeadLowered); break;
-                case "SitDown": if (d == Dragons.Alexander) Run.Check(Loc.Sit); break;
-                case "Sputter": case "ShakeWater": Run.Check(Loc.Dragon(d, Loc.FaceSprayed)); break;
-                case "heart": Run.Check(Loc.Dragon(d, Loc.Heart)); break;
+                case "SitDown": if (d == Dragons.Alexander) Run.Check(Loc.Sit, Loc.Case(_case, Loc.CaseSit)); break;
+                case "Sputter": case "ShakeWater": Run.Check(Loc.Dragon(d, Loc.FaceSprayed), Loc.Case(_case, Loc.CaseFace)); break;
+                case "heart": Run.Check(Loc.Dragon(d, Loc.Heart), Loc.Case(_case, Loc.CaseHeart)); break;
             }
         }
 
-        private void PoseDone(int pose) { Run.Check(Loc.Poses + pose, Loc.Dragon(_case.Dragon, pose)); }
+        private void PoseDone(int pose) { Run.Check(Loc.Poses + pose, Loc.Dragon(_case.Dragon, pose), Loc.Case(_case, Loc.CasePoses + pose)); }
 
         // ------------------------------------------------------------ hand and water
 
@@ -272,7 +378,7 @@ namespace DnWArchipelago.Game
             if (zone == BodyZone.Intimate) return;
             int part = Array.IndexOf(GameData.BodyParts, TouchZone(zone));
             if (part < 0) part = Array.IndexOf(GameData.BodyParts, TouchZone(near));
-            if (part >= 0) Run.Check(Loc.Dragon(_case.Dragon, Loc.Touched + part));
+            if (part >= 0) Run.Check(Loc.Dragon(_case.Dragon, Loc.Touched + part), Loc.Case(_case, Loc.CaseTouched + part));
         }
 
         // Offsets: 0 = the whole area, 2 = middle, 4 = left, 6 = right.
@@ -329,7 +435,8 @@ namespace DnWArchipelago.Game
                 if (time == _buttons[b]) continue;
                 _buttons[b] = time;
                 bool music = b.GetType().Name == "InteractableJukebox";
-                if (Logic.Has(music ? Item.Jukebox : Item.Gate)) Run.Check(music ? Loc.Music : Loc.GateButton);
+                if (!Logic.Has(music ? Item.Jukebox : Item.Gate)) continue;
+                if (music) Run.Check(Loc.Music, Loc.Case(_case, Loc.CaseMusic)); else Run.Check(Loc.GateButton);
             }
         }
 
@@ -346,7 +453,7 @@ namespace DnWArchipelago.Game
                 string tool = G.Name(HeldTool);
                 int action = tool == "Sponge" ? (SpongeFill() > 0.001f ? 2 : 1) : tool == "EmptyHands" || tool.Length == 0 ? 0 : -1;
                 Log("Outlet " + (i + 1) + " with " + (tool.Length == 0 ? "no tool" : tool) + ", action " + action);
-                if (action >= 0) Run.Check(Loc.Outlet(i, action));
+                if (action >= 0) Run.Check(Loc.Outlet(i, action), Loc.Case(_case, Loc.CaseOutlets + i * 3 + action));
             }
         }
 
@@ -368,7 +475,7 @@ namespace DnWArchipelago.Game
             {
                 if (Rose("DragonFinishedFromHandJob") && _case.Finish) Run.CheckAdult(Loc.Case(_case, Loc.Finish));
                 if (Rose("DragonOnaholeSexCompleted") && _case.Mount) Run.CheckAdult(Loc.Case(_case, Loc.MountUsed));
-                if (_case.Level == GameData.MountLevel && Rose("BuiltMount")) Run.CheckAdult(Loc.Case(_case, Loc.MountAssembled));
+                if (_case.Level == GameData.MountLevel && MountAssembled()) Run.CheckAdult(Loc.Case(_case, Loc.MountAssembled));
             }
             if (Rose("HasPhoenixFeather")) Run.Check(Loc.StoreFeather);
 
@@ -377,11 +484,12 @@ namespace DnWArchipelago.Game
             float debris = Percent("GetDebrisPercentage"), bandages = Percent("GetBandagesPercentage");
             _debrisStart = Mathf.Max(_debrisStart, debris);
             if (!Washing) return;
-            if (!_tasksReady) { _tasksReady = true; Log("Task start: debris " + debris + ", bandages " + bandages); LitterInfo(); return; }
+            if (!_tasksReady) { _tasksReady = true; _tasksAt = Time.unscaledTime; Log("Task start: debris " + debris + ", bandages " + bandages); LitterInfo(); return; }
             int total = level == GameData.StickLevel ? GameData.Sticks : level == GameData.WoundLevel ? GameData.Wounds : GameData.Boots;
             // The game counts down from 1. The player can take sticks before the wash starts, so 1 is the start, not the first value.
             float left = level == GameData.WoundLevel ? bandages : debris;
-            if (level == GameData.BootLevel && _debrisStart < 0.4f) return;    // never seen: no value yet
+            // The player can throw both boots away before the wash starts. The game has a value only from the start of the wash, so it is 0 from the first read.
+            if (level == GameData.BootLevel && _debrisStart < 0.4f && !(Logic.Has(Item.TrashCan) && (_thrown > 0 || Time.unscaledTime - _tasksAt > 3f))) return;
             bool sure = left == _taskBefore;    // the same value two times: not a value from a level that still loads
             _taskBefore = left;
             if (!sure) return;
@@ -405,6 +513,8 @@ namespace DnWArchipelago.Game
             int first = level == GameData.StickLevel ? Loc.Sticks : level == GameData.WoundLevel ? Loc.Wounds : Loc.Boots;
             for (int i = 0; i < done; i++) Run.Check(Loc.Case(_case, first + i));
             if (level == GameData.WoundLevel && done == total) Run.Check(Loc.Case(_case, Loc.AllWounds));
+            if (level == GameData.StickLevel && done == total) Run.Check(Loc.Case(_case, Loc.AllSticks));
+            if (level == GameData.BootLevel && done == total) Run.Check(Loc.Case(_case, Loc.AllBoots));
         }
 
         private void WatchLitter()
@@ -427,6 +537,13 @@ namespace DnWArchipelago.Game
         }
 
         private static float Percent(string method) { object v = G.CallStatic(G.StateName, method); return v is float ? (float)v : 0f; }
+
+        // With the stand and no sleeve, the game cannot finish the mount. The check needs only the stand: to take it out of the crate is enough.
+        private bool MountAssembled()
+        {
+            bool built = Rose("BuiltMount") | Rose("PlacedMount"), taken = Rose("HasMountFrame");
+            return built || Logic.HasStand(_case.Dragon) && !Logic.HasFullMount(_case.Dragon) && (taken || G.Name(HeldTool) == "Mount");
+        }
 
         private bool Rose(string flag)
         {

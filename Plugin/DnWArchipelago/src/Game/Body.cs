@@ -11,7 +11,7 @@ namespace DnWArchipelago.Game
 {
     internal enum BodyZone : byte { Other, Head, Wings, Body, Tail, FrontLeft, FrontRight, BackLeft, BackRight, PawUnknown, Intimate, Torso }
 
-    internal sealed class Body
+    internal sealed partial class Body
     {
         private const int MaskSize = 256;
         private const float Cell = 0.08f;
@@ -25,6 +25,7 @@ namespace DnWArchipelago.Game
         private readonly byte[] _boneZone;
         private readonly byte[] _map = new byte[MaskSize * MaskSize];   // zone + 1 of each texel, 0 = nothing
         private readonly byte[] _vertexZone;
+        private readonly Zone[] _vertexEdge;   // zones of the triangles around each vertex
         private readonly MaterialPropertyBlock _block = new MaterialPropertyBlock();
         private readonly Mesh _baked = new Mesh();
         private readonly Dictionary<long, List<int>> _cells = new Dictionary<long, List<int>>();
@@ -42,16 +43,20 @@ namespace DnWArchipelago.Game
             BoneWeight[] weights = mesh.boneWeights;
             int[] tris = mesh.triangles;
             _vertexZone = new byte[mesh.vertexCount];
+            _vertexEdge = new Zone[mesh.vertexCount];
             for (int i = 0; i < weights.Length && i < _vertexZone.Length; i++) _vertexZone[i] = OfBone(weights[i].boneIndex0);
             if (uv.Length != mesh.vertexCount || weights.Length != mesh.vertexCount) return;
             for (int t = 0; t + 2 < tris.Length; t += 3)
             {
                 int a = tris[t], b = tris[t + 1], c = tris[t + 2];
-                Fill(uv[a], uv[b], uv[c], (byte)(OfBone(MainBone(weights[a], weights[b], weights[c])) + 1));
+                byte zone = OfBone(MainBone(weights[a], weights[b], weights[c]));
+                Zone wash = ToZone((BodyZone)zone);
+                _vertexEdge[a] |= wash; _vertexEdge[b] |= wash; _vertexEdge[c] |= wash;
+                Fill(uv[a], uv[b], uv[c], (byte)(zone + 1));
             }
         }
 
-        public void Destroy() { UnityEngine.Object.Destroy(_baked); if (_closed != null) UnityEngine.Object.Destroy(_closed); }
+        public void Destroy() { EndGrey(); EndShade(); UnityEngine.Object.Destroy(_baked); if (_lockedMesh != null) UnityEngine.Object.Destroy(_lockedMesh); if (_closed != null) UnityEngine.Object.Destroy(_closed); }
 
         // ------------------------------------------------------------ adult content off
 
@@ -267,34 +272,129 @@ namespace DnWArchipelago.Game
             return true;
         }
 
-        private static Texture OrBlack(Texture t) { return t != null ? t : Texture2D.blackTexture; }
+        // ------------------------------------------------------------ locked zones
 
-        /// <summary>The Sneeze Trap: makes about this part of the body dirty again.</summary>
-        public bool MakeDirty(float part)
+        private static Material _paint;
+        private Mesh _lockedMesh;
+        private Zone _lockedZones;
+        private bool _turned, _checked;
+        private Color _noRinse;
+        /// <summary>Text for the log, after the first use.</summary>
+        public string KeepInfo = "";
+        /// <summary>True when the images of the game cannot be painted. Then the sponge can wash over the edge of a locked zone.</summary>
+        public bool KeepFailed;
+
+        /// <summary>The soap of the game also paints around the point that the sponge touches. This gives the texels of the locked zones
+        /// their first state back: dirty, with no soap. The texels are the same as the ones that Measure counts.</summary>
+        public void KeepDirty(Zone locked)
         {
+            if (KeepFailed || locked == Zone.None) return;
             Skin.GetPropertyBlock(_block);
-            var mask = _block.GetTexture(CleaningMask) as RenderTexture;
-            Shader shader = Shader.Find("Hidden/Internal-Colored");
-            if (mask == null || shader == null) return false;
-            var paint = new Material(shader);
-            paint.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
-            paint.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.Zero);
-            paint.SetInt("_Cull", 0); paint.SetInt("_ZWrite", 0);
-            paint.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.Always);
-            RenderTexture previous = RenderTexture.active;
-            RenderTexture.active = mask;
-            GL.PushMatrix(); GL.LoadOrtho(); paint.SetPass(0); GL.Begin(GL.QUADS); GL.Color(Color.clear);
-            const float size = 0.05f;
-            for (int i = 0; i < part / (size * size); i++)
+            var clean = _block.GetTexture(CleaningMask) as RenderTexture;
+            var rinse = _block.GetTexture(RinsingMask) as RenderTexture;
+            if (clean == null) return;      // no soap yet
+            if (_paint == null)
             {
-                float x = UnityEngine.Random.value - size / 2, y = UnityEngine.Random.value - size / 2;
-                GL.Vertex3(x, y, 0); GL.Vertex3(x + size, y, 0); GL.Vertex3(x + size, y + size, 0); GL.Vertex3(x, y + size, 0);
+                Shader shader = Shader.Find("Hidden/Internal-Colored");
+                if (shader == null) { KeepFailed = true; KeepInfo = "shader not found"; return; }
+                _paint = new Material(shader) { name = "DnW Archipelago" };
+                _paint.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
+                _paint.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.Zero);
+                _paint.SetInt("_Cull", 0); _paint.SetInt("_ZWrite", 0);
+                _paint.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.Always);
             }
-            GL.End(); GL.PopMatrix();
-            RenderTexture.active = previous;
-            UnityEngine.Object.Destroy(paint);
-            return true;
+            if (_lockedMesh == null || locked != _lockedZones) { _lockedZones = locked; BuildLocked(); _checked = false; }
+            if (!_checked && !CheckPaint(rinse)) return;
+            Paint(clean, Color.clear);
+            if (rinse != null) Paint(rinse, _noRinse);
         }
+
+        private bool IsLocked(int texel) { return _map[texel] != 0 && (ToZone((BodyZone)(_map[texel] - 1)) & _lockedZones) != 0; }
+
+        // One flat box for each row of texels of the locked zones.
+        private void BuildLocked()
+        {
+            var points = new List<Vector3>();
+            for (int y = 0; y < MaskSize; y++)
+                for (int x = 0; x < MaskSize; x++)
+                {
+                    if (!IsLocked(y * MaskSize + x)) continue;
+                    int from = x;
+                    while (x < MaskSize && IsLocked(y * MaskSize + x)) x++;
+                    float x0 = (float)from / MaskSize, x1 = (float)x / MaskSize, y0 = (float)y / MaskSize, y1 = (y + 1f) / MaskSize;
+                    if (_turned) { y0 = 1f - y0; y1 = 1f - y1; }
+                    points.Add(new Vector3(x0, y0, 0)); points.Add(new Vector3(x1, y0, 0)); points.Add(new Vector3(x1, y1, 0)); points.Add(new Vector3(x0, y1, 0));
+                }
+            if (_lockedMesh == null) _lockedMesh = new Mesh { name = "DnW Archipelago", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            _lockedMesh.Clear();
+            _lockedMesh.vertices = points.ToArray();
+            _lockedMesh.colors32 = Enumerable.Repeat(new Color32(255, 255, 255, 255), points.Count).ToArray();
+            _lockedMesh.SetIndices(Enumerable.Range(0, points.Count).ToArray(), MeshTopology.Quads, 0);
+        }
+
+        // Paints a test image first and compares it with the map. So the mod never paints the wrong part of the body.
+        private bool CheckPaint(RenderTexture rinse)
+        {
+            _checked = true;
+            var test = new RenderTexture(MaskSize, MaskSize, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+            var read = new Texture2D(MaskSize, MaskSize, TextureFormat.RGBA32, false, true);
+            RenderTexture previous = RenderTexture.active;
+            int wrong = 0, total = 0;
+            for (int n = 0; n < 2; n++)
+            {
+                RenderTexture.active = test;
+                GL.Clear(false, true, Color.clear);
+                Paint(test, Color.white);
+                Color32[] px = ReadBack(test, read);
+                wrong = 0; total = 0;
+                for (int i = 0; i < px.Length; i++) { bool want = IsLocked(i); if (want) total++; if (want != px[i].r > 127) wrong++; }
+                if (wrong * 20 <= total) break;
+                if (n == 0) { _turned = !_turned; BuildLocked(); }
+            }
+            KeepFailed = wrong * 20 > total;
+            if (rinse != null)
+            {
+                // The first state of the soap image = the value that most of the skin has now, just after the first touch of the sponge.
+                Graphics.Blit(rinse, test);
+                Color32[] px = ReadBack(test, read);
+                var counts = new Dictionary<int, int>();
+                int best = 0, top = 0;
+                for (int i = 0; i < px.Length; i++)
+                {
+                    if (!IsLocked(i)) continue;
+                    int k = px[i].r | px[i].g << 8 | px[i].b << 16 | px[i].a << 24, c;
+                    counts.TryGetValue(k, out c); counts[k] = ++c;
+                    if (c > top) { top = c; best = k; }
+                }
+                _noRinse = new Color32((byte)best, (byte)(best >> 8), (byte)(best >> 16), (byte)(best >> 24));
+            }
+            RenderTexture.active = previous;
+            UnityEngine.Object.Destroy(test); UnityEngine.Object.Destroy(read);
+            KeepInfo = _lockedZones + ", " + total + " texels, " + wrong + " wrong" + (_turned ? ", turned" : "") + ", soap image " + _noRinse;
+            return !KeepFailed;
+        }
+
+        private static Color32[] ReadBack(RenderTexture from, Texture2D to)
+        {
+            RenderTexture.active = from;
+            to.ReadPixels(new Rect(0, 0, MaskSize, MaskSize), 0, 0, false);
+            return to.GetPixels32();
+        }
+
+        private void Paint(RenderTexture target, Color color)
+        {
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture.active = target;
+            GL.PushMatrix(); GL.LoadOrtho();
+            _paint.SetColor("_Color", color);
+            _paint.SetPass(0);
+            Graphics.DrawMeshNow(_lockedMesh, Matrix4x4.identity);
+            GL.PopMatrix();
+            RenderTexture.active = previous;
+            if (target.useMipMap && !target.autoGenerateMips) target.GenerateMips();
+        }
+
+        private static Texture OrBlack(Texture t) { return t != null ? t : Texture2D.blackTexture; }
 
         // ------------------------------------------------------------ points
 
@@ -325,6 +425,21 @@ namespace DnWArchipelago.Game
             if (best >= 0) return (BodyZone)_vertexZone[best];
             Transform bone = NearestBone(point);
             return bone != null ? ZoneOfBone(bone.name) : BodyZone.Other;
+        }
+
+        /// <summary>All the zones of the skin at less than 12 cm of a point.</summary>
+        public Zone ZonesNear(Vector3 point)
+        {
+            if (Time.unscaledTime - _bakedAt > 0.03f) Bake();
+            int cx = Mathf.FloorToInt(point.x / Cell), cy = Mathf.FloorToInt(point.y / Cell), cz = Mathf.FloorToInt(point.z / Cell);
+            Zone near = Zone.None;
+            for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) for (int z = -2; z <= 2; z++)
+            {
+                List<int> list;
+                if (!_cells.TryGetValue(Key(cx + x, cy + y, cz + z), out list)) continue;
+                foreach (int i in list) if ((_vertices[i] - point).sqrMagnitude < 0.12f * 0.12f) near |= _vertexEdge[i];
+            }
+            return near;
         }
 
         private void Bake()

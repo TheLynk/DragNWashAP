@@ -11,7 +11,7 @@ namespace DnWArchipelago
 {
     public sealed class ArchipelagoMod : Mod
     {
-        public const string Version = "0.1.10";
+        public const string Version = "0.1.32";
         private object _client;
         private string _lastError;
 
